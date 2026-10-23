@@ -40,6 +40,8 @@ export function Topbar({ onBack, primaryAction, onVersions, extra }: TopbarProps
     <header className="ed-top">
       <div className="ed-top-left">
         <button className="ed-icon-btn" onClick={onBack} title="Voltar"><LuChevronLeft size={20} /></button>
+        <img className="ed-logo ed-hide-narrow" src="/logo.png" alt="Limintso" />
+        <span className="ed-sep ed-hide-narrow" />
         <input
           className="ed-title"
           value={draft ?? title}

@@ -14,6 +14,8 @@
 }
 /* :where() tira a especificidade ao reset: as classes dos nós (.inv-n-...) ganham sempre */
 :where(.inv-root) *, :where(.inv-root) *::before, :where(.inv-root) *::after { box-sizing: border-box; }
+/* a app aplica "* { font-family: Montserrat }": dentro do convite os elementos herdam a fonte do tema */
+:where(.inv-root) * { font-family: inherit; }
 :where(.inv-root) :where(p, h1, h2, h3, h4) { margin: 0; font: inherit; color: inherit; }
 :where(.inv-root) a { color: inherit; }
 :where(.inv-root) img { display: block; max-width: 100%; }

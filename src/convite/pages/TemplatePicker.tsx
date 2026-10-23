@@ -23,7 +23,7 @@ export function TemplatePicker({ onPick, onBlank, onBack, busy }: {
   );
 
   return (
-    <div className="ed" style={{ display: 'block', overflow: 'auto', userSelect: 'auto' }}>
+    <div className="ed ed-screen">
       <div style={{ maxWidth: 1160, margin: '0 auto', padding: '24px 20px 64px' }}>
         <button className="ed-btn ghost" onClick={onBack}><LuArrowLeft size={16} /> Voltar</button>
         <h1 style={{ fontSize: 28, margin: '20px 0 6px', letterSpacing: '-.02em' }}>Escolha o ponto de partida</h1>

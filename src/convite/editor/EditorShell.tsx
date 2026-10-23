@@ -82,7 +82,7 @@ function ShellInner({ topbar, store }: { topbar: TopbarProps; store: EditorStore
   ];
 
   return (
-    <div className="ed">
+    <div className="ed ed-app">
       <Topbar {...topbar} />
 
       <nav className="ed-rail" aria-label="Painéis">

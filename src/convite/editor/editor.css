@@ -1,47 +1,62 @@
 /* Editor de convites — sistema visual.
-   Neutro e discreto: o protagonista é o convite na tela, não a interface. */
+   Segue a identidade Limintso (landing e painel do cliente): dourado #E9BE5D, preto,
+   creme, Montserrat, botões em pílula e cartões com cantos suaves. O protagonista
+   continua a ser o convite na tela. */
 
 .ed {
-  --ed-bg: #f4f4f5;
-  --ed-canvas: #e9e9ec;
+  --ed-gold: #E9BE5D;
+  --ed-gold-light: #E5C97E;
+  --ed-gold-dark: #A07830;
+  --ed-bg: #f9f5ef;
+  --ed-canvas: #f1ece3;
   --ed-surface: #ffffff;
-  --ed-surface-2: #fafafa;
-  --ed-border: #e4e4e7;
-  --ed-border-strong: #d4d4d8;
-  --ed-text: #18181b;
-  --ed-text-2: #52525b;
-  --ed-text-3: #a1a1aa;
-  --ed-accent: #6d4aff;
-  --ed-accent-soft: #efeaff;
-  --ed-accent-text: #5b3df0;
-  --ed-danger: #e5484d;
-  --ed-success: #16a34a;
+  --ed-surface-2: #fdfaf4;
+  --ed-border: #E8E8E8;
+  --ed-border-strong: #DADADA;
+  --ed-text: #111111;
+  --ed-text-2: #555555;
+  --ed-text-3: #888888;
+  --ed-accent: #E9BE5D;
+  --ed-accent-soft: #faf3e0;
+  --ed-accent-text: #A07830;
+  --ed-select: #B8862A; /* contornos na tela: dourado escuro, visível sobre fundos claros */
+  --ed-danger: #ff4757;
+  --ed-success: #10b981;
   --ed-warning: #d97706;
-  --ed-radius: 10px;
-  --ed-radius-sm: 7px;
-  --ed-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.06);
-  --ed-shadow-lg: 0 12px 40px rgba(0,0,0,.14);
+  --ed-radius: 12px;
+  --ed-radius-sm: 10px;
+  --ed-shadow: 0 4px 25px rgba(0,0,0,.08);
+  --ed-shadow-lg: 0 12px 40px rgba(42,31,15,.18);
   --ed-topbar: 56px;
   --ed-rail: 60px;
   --ed-panel: 300px;
   --ed-inspector: 300px;
-  --ed-font: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ed-font: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  --ed-font-display: 'Satisfy', cursive;
 
+  color: var(--ed-text);
+  font: 13px/1.45 var(--ed-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* .ed só traz cores e tipografia (também usada em diálogos e menus soltos);
+   a grelha do editor fica em .ed-app e os ecrãs inteiros em .ed-screen */
+.ed-app {
   position: fixed; inset: 0; z-index: 50;
   display: grid;
   grid-template-rows: var(--ed-topbar) 1fr;
   grid-template-columns: var(--ed-rail) auto 1fr auto;
   grid-template-areas: 'top top top top' 'rail panel canvas inspector';
-  background: var(--ed-bg); color: var(--ed-text);
-  font: 13px/1.45 var(--ed-font); letter-spacing: -.005em;
-  -webkit-font-smoothing: antialiased;
+  background: var(--ed-bg);
   user-select: none;
   overflow: hidden;
 }
+.ed-screen { position: fixed; inset: 0; z-index: 50; background: var(--ed-bg); overflow: auto; }
+.ed-screen.center { display: grid; place-items: center; }
 .ed *, .ed *::before, .ed *::after { box-sizing: border-box; }
 .ed button { font: inherit; color: inherit; }
 .ed input, .ed select, .ed textarea { font: inherit; color: inherit; user-select: text; }
-.ed :focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 1px; }
+.ed :focus-visible { outline: 2px solid var(--ed-gold); outline-offset: 1px; }
 
 /* ── Barra superior ───────────────────────────────────────────────────────── */
 .ed-top {
@@ -68,20 +83,21 @@
 .ed-seg button.on { background: var(--ed-surface); color: var(--ed-text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 
 .ed-btn {
-  height: 34px; padding: 0 12px; border-radius: var(--ed-radius-sm); border: 1px solid var(--ed-border);
-  background: var(--ed-surface); display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  cursor: pointer; white-space: nowrap; font-weight: 500; transition: background .15s, border-color .15s;
+  height: 36px; padding: 0 16px; border-radius: 100px; border: 1.5px solid var(--ed-border-strong);
+  background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  cursor: pointer; white-space: nowrap; font-weight: 600; font-size: 12.5px; color: var(--ed-text);
+  transition: background .2s, border-color .2s, color .2s;
 }
-.ed-btn:hover { background: var(--ed-surface-2); border-color: var(--ed-border-strong); }
+.ed-btn:hover { border-color: var(--ed-text); background: #f7f7f7; }
 .ed-btn:disabled { opacity: .45; cursor: default; }
 .ed-btn.primary { background: var(--ed-text); border-color: var(--ed-text); color: #fff; }
-.ed-btn.primary:hover { background: #27272a; }
-.ed-btn.accent { background: var(--ed-accent); border-color: var(--ed-accent); color: #fff; }
-.ed-btn.accent:hover { filter: brightness(1.06); }
+.ed-btn.primary:hover:not(:disabled) { background: var(--ed-gold); border-color: var(--ed-gold); color: #111; }
+.ed-btn.accent { background: var(--ed-gold); border-color: var(--ed-gold); color: #111; }
+.ed-btn.accent:hover:not(:disabled) { background: var(--ed-text); border-color: var(--ed-text); color: #fff; }
 .ed-btn.ghost { border-color: transparent; background: transparent; }
 .ed-btn.ghost:hover { background: var(--ed-bg); }
 .ed-btn.danger { color: var(--ed-danger); }
-.ed-btn.sm { height: 28px; padding: 0 8px; font-size: 12px; }
+.ed-btn.sm { height: 30px; padding: 0 12px; font-size: 12px; }
 .ed-btn.block { width: 100%; }
 
 .ed-icon-btn {
@@ -95,6 +111,7 @@
 
 .ed-status { display: inline-flex; align-items: center; gap: 6px; color: var(--ed-text-3); font-size: 12px; white-space: nowrap; }
 .ed-status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ed-success); }
+.ed-logo { height: 40px; width: auto; margin: 0 -6px; flex-shrink: 0; }
 .ed-status.dirty .dot, .ed-status.saving .dot { background: var(--ed-warning); }
 .ed-status.error .dot, .ed-status.conflict .dot, .ed-status.offline .dot { background: var(--ed-danger); }
 
@@ -242,13 +259,13 @@
 /* ── Tela ─────────────────────────────────────────────────────────────────── */
 .ed-canvas {
   grid-area: canvas; position: relative; overflow: auto; background: var(--ed-canvas);
-  background-image: radial-gradient(rgba(0,0,0,.07) 1px, transparent 1px); background-size: 16px 16px;
+  background-image: radial-gradient(rgba(160,120,48,.16) 1px, transparent 1px); background-size: 18px 18px;
   overscroll-behavior: contain; touch-action: pan-x pan-y;
 }
 .ed-stage { position: relative; margin: 0 auto; }
 .ed-artboard {
   position: absolute; top: 0; left: 0; transform-origin: 0 0; background: #fff;
-  box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 18px 50px rgba(0,0,0,.12); border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 18px 50px rgba(42,31,15,.14); border-radius: 4px;
   cursor: default;
 }
 .ed-artboard .inv-root { min-height: var(--ed-board-min-h); }
@@ -257,18 +274,18 @@
 
 /* Sobreposições (seleção, guias, pegas) — desenhadas por cima da tela, em px de ecrã */
 .ed-overlay { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 5; }
-.ed-hover-box { position: absolute; border: 1px solid var(--ed-accent); pointer-events: none; }
-.ed-sel-box { position: absolute; border: 1.5px solid var(--ed-accent); pointer-events: none; }
+.ed-hover-box { position: absolute; border: 1px solid var(--ed-select); pointer-events: none; }
+.ed-sel-box { position: absolute; border: 1.5px solid var(--ed-select); pointer-events: none; }
 .ed-sel-box.section { border-style: solid; border-width: 2px; }
 .ed-sel-box.multi { border-style: dashed; }
 .ed-sel-body { position: absolute; inset: 0; pointer-events: auto; cursor: move; touch-action: none; }
 .ed-sel-body.flow { cursor: grab; }
 .ed-sel-tag {
-  position: absolute; top: -24px; left: -1.5px; height: 20px; padding: 0 7px; border-radius: 5px 5px 5px 0; background: var(--ed-accent); color: #fff;
+  position: absolute; top: -24px; left: -1.5px; height: 20px; padding: 0 8px; border-radius: 6px 6px 6px 0; background: var(--ed-text); color: var(--ed-gold);
   font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; pointer-events: auto; cursor: grab; touch-action: none;
 }
 .ed-handle {
-  position: absolute; width: 10px; height: 10px; background: #fff; border: 1.5px solid var(--ed-accent); border-radius: 3px;
+  position: absolute; width: 10px; height: 10px; background: #fff; border: 1.5px solid var(--ed-select); border-radius: 50%;
   pointer-events: auto; touch-action: none; transform: translate(-50%, -50%);
 }
 .ed-handle::before { content: ''; position: absolute; inset: -9px; } /* área de toque maior */
@@ -276,12 +293,12 @@
 .ed-guide { position: absolute; background: #ff3d7f; pointer-events: none; }
 .ed-guide.v { width: 1px; }
 .ed-guide.h { height: 1px; }
-.ed-drop-line { position: absolute; background: var(--ed-accent); pointer-events: none; border-radius: 2px; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
-.ed-drop-box { position: absolute; border: 2px dashed var(--ed-accent); background: rgba(109,74,255,.06); pointer-events: none; border-radius: 4px; }
+.ed-drop-line { position: absolute; background: var(--ed-select); pointer-events: none; border-radius: 2px; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
+.ed-drop-box { position: absolute; border: 2px dashed var(--ed-select); background: rgba(233,190,93,.12); pointer-events: none; border-radius: 4px; }
 .ed-measure { position: absolute; background: var(--ed-text); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .ed-drag-ghost {
   position: fixed; z-index: 200; pointer-events: none; padding: 8px 12px; border-radius: 10px; background: var(--ed-surface);
-  box-shadow: var(--ed-shadow-lg); border: 1px solid var(--ed-accent); font-weight: 600; color: var(--ed-accent-text); transform: translate(-50%, -120%);
+  box-shadow: var(--ed-shadow-lg); border: 1.5px solid var(--ed-gold); font-weight: 600; color: var(--ed-text); transform: translate(-50%, -120%);
   font: 600 12px var(--ed-font);
 }
 
@@ -294,32 +311,32 @@
 
 .ed-add-section {
   position: absolute; left: 50%; transform: translate(-50%, -50%); pointer-events: auto; z-index: 6;
-  height: 26px; padding: 0 10px; border-radius: 999px; border: 0; background: var(--ed-accent); color: #fff; font-size: 11.5px; font-weight: 600;
+  height: 28px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--ed-text); color: #fff; font-size: 11.5px; font-weight: 600;
   display: inline-flex; align-items: center; gap: 4px; cursor: pointer; box-shadow: var(--ed-shadow); opacity: 0; transition: opacity .15s;
 }
 .ed-canvas:hover .ed-add-section.show, .ed-add-section.show:focus { opacity: 1; }
 
 /* ── Pré-visualização ─────────────────────────────────────────────────────── */
-.ed-preview { position: fixed; inset: 0; z-index: 90; background: #18181b; display: flex; flex-direction: column; }
+.ed-preview { position: fixed; inset: 0; z-index: 90; background: #0A0A0A; display: flex; flex-direction: column; }
 .ed-preview-bar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; color: #fff; gap: 12px; }
-.ed-preview-bar .ed-seg { background: #27272a; }
-.ed-preview-bar .ed-seg button { color: #a1a1aa; }
-.ed-preview-bar .ed-seg button.on { background: #3f3f46; color: #fff; }
+.ed-preview-bar .ed-seg { background: #1A1A1A; }
+.ed-preview-bar .ed-seg button { color: #888888; }
+.ed-preview-bar .ed-seg button.on { background: #E9BE5D; color: #111; }
 .ed-preview-frame { flex: 1; overflow: auto; display: flex; justify-content: center; padding: 0 16px 24px; }
-.ed-preview-device { background: #fff; height: 100%; overflow-y: auto; border-radius: 18px; transition: width .25s ease; box-shadow: 0 0 0 8px #27272a; }
+.ed-preview-device { background: #fff; height: 100%; overflow-y: auto; border-radius: 18px; transition: width .25s ease; box-shadow: 0 0 0 8px #1A1A1A, 0 0 0 9px rgba(233,190,93,.35); }
 
 /* ── Diálogos ─────────────────────────────────────────────────────────────── */
-.ed-modal-back { position: fixed; inset: 0; z-index: 120; background: rgba(9,9,11,.45); display: grid; place-items: center; padding: 16px; }
-.ed-modal { background: var(--ed-surface); border-radius: 16px; box-shadow: var(--ed-shadow-lg); width: min(520px, 100%); max-height: 90vh; overflow: auto; padding: 24px; }
-.ed-modal h3 { margin: 0 0 6px; font-size: 18px; }
+.ed-modal-back { position: fixed; inset: 0; z-index: 120; background: rgba(20,14,5,.55); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 16px; }
+.ed-modal { background: var(--ed-surface); border-radius: 20px; box-shadow: var(--ed-shadow-lg); width: min(520px, 100%); max-height: 90vh; overflow: auto; padding: 24px; }
+.ed-modal h3 { margin: 0 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .ed-modal p { margin: 0 0 16px; color: var(--ed-text-2); }
 .ed-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
 /* ── Ecrãs estreitos (tablet na vertical e telemóvel) ─────────────────────── */
 .ed-mobile-bar { display: none; }
 @media (max-width: 900px) {
-  .ed {
-    --ed-topbar: 52px;
+  .ed { --ed-topbar: 52px; }
+  .ed-app {
     grid-template-columns: 1fr;
     grid-template-rows: var(--ed-topbar) 1fr 60px;
     grid-template-areas: 'top' 'canvas' 'mbar';
@@ -337,6 +354,7 @@
   }
   .ed-mobile-bar button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 500; color: var(--ed-text-2); }
   .ed-mobile-bar button.on { color: var(--ed-accent-text); }
+  .ed-mobile-bar button:disabled { background: none; color: var(--ed-text-3); }
   .ed-hide-narrow { display: none !important; }
   .ed-title { max-width: 140px; }
   .ed-handle { width: 14px; height: 14px; }

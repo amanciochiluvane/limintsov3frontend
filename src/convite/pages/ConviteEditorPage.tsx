@@ -238,7 +238,7 @@ export function Modal({ title, children, onClose }: { title: string; children: R
 
 export function FullMessage({ text, action }: { text: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="ed" style={{ display: 'grid', placeItems: 'center' }}>
+    <div className="ed ed-screen center">
       <div style={{ textAlign: 'center', maxWidth: 420, padding: 24 }}>
         <p style={{ fontSize: 15, color: 'var(--ed-text-2)' }}>{text}</p>
         {action && <button className="ed-btn primary" onClick={action.onClick}>{action.label}</button>}

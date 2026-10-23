@@ -1,0 +1,141 @@
+/* Estilos base do convite. Tudo vive dentro de .inv-root para não colidir com a app. */
+
+.inv-root {
+  container-type: inline-size;
+  container-name: inv;
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  overflow-x: hidden;
+  color: var(--inv-c-text);
+  font-family: var(--inv-f-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+/* :where() tira a especificidade ao reset: as classes dos nós (.inv-n-...) ganham sempre */
+:where(.inv-root) *, :where(.inv-root) *::before, :where(.inv-root) *::after { box-sizing: border-box; }
+:where(.inv-root) :where(p, h1, h2, h3, h4) { margin: 0; font: inherit; color: inherit; }
+:where(.inv-root) a { color: inherit; }
+:where(.inv-root) img { display: block; max-width: 100%; }
+
+/* Secção: ocupa a largura toda; o interior centra e limita o conteúdo */
+.inv-section { position: relative; width: 100%; display: flex; flex-direction: column; }
+.inv-sec-inner { position: relative; width: 100%; margin: 0 auto; display: flex; flex-direction: column; flex: 1; }
+.inv-container { position: relative; display: flex; min-width: 0; }
+
+.inv-text { overflow-wrap: anywhere; max-width: 100%; }
+.inv-text ul, .inv-text ol { text-align: left; padding-left: 1.2em; margin: .4em 0; }
+
+.inv-image { position: relative; overflow: hidden; max-width: 100%; }
+.inv-image img { width: 100%; height: 100%; object-fit: var(--inv-fit, cover); object-position: var(--inv-pos, center); }
+.inv-image.inv-image-placeholder {
+  min-height: 160px;
+  background: repeating-linear-gradient(45deg, rgba(0,0,0,.04) 0 10px, rgba(0,0,0,.07) 10px 20px);
+  display: grid; place-items: center; color: rgba(0,0,0,.35); font: 500 13px/1.4 system-ui, sans-serif;
+}
+.inv-mask-circle { clip-path: circle(50% at 50% 50%); }
+.inv-mask-oval { clip-path: ellipse(50% 50% at 50% 50%); }
+.inv-mask-rounded { border-radius: 24px; }
+.inv-mask-arch { border-radius: 999px 999px 0 0; }
+.inv-mask-heart {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 92'%3E%3Cpath d='M50 92S0 58 0 27C0 12 12 0 27 0c10 0 18 6 23 14C55 6 63 0 73 0c15 0 27 12 27 27 0 31-50 65-50 65z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 92'%3E%3Cpath d='M50 92S0 58 0 27C0 12 12 0 27 0c10 0 18 6 23 14C55 6 63 0 73 0c15 0 27 12 27 27 0 31-50 65-50 65z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.inv-decoration { pointer-events: none; }
+.inv-decoration > img, .inv-decoration > svg { width: 100%; height: 100%; display: block; object-fit: contain; }
+.inv-editing .inv-decoration { pointer-events: auto; }
+
+.inv-shape-ellipse { border-radius: 50% !important; }
+.inv-shape-arch { border-radius: 999px 999px 0 0 !important; }
+.inv-shape-line { height: 2px; }
+
+.inv-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5em;
+  border: none; cursor: pointer; text-decoration: none; line-height: 1.2;
+  transition: transform .2s ease, filter .2s ease;
+}
+.inv-button:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.inv-button:active { transform: translateY(0); }
+.inv-editing .inv-button:hover { transform: none; }
+
+.inv-divider { display: flex; align-items: center; justify-content: center; color: var(--inv-c-accent); }
+.inv-divider-line { width: 100%; height: 0; border-top: 1px solid currentColor; }
+.inv-divider-double { width: 100%; height: 5px; border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; }
+.inv-divider-dots { width: 100%; height: 4px; background: radial-gradient(circle, currentColor 1.5px, transparent 2px) center / 12px 4px repeat-x; }
+.inv-divider-ornament { display: flex; align-items: center; gap: 12px; width: 100%; }
+.inv-divider-ornament::before, .inv-divider-ornament::after { content: ''; flex: 1; border-top: 1px solid currentColor; }
+
+.inv-spacer { flex-shrink: 0; }
+
+/* Contagem decrescente */
+.inv-countdown { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; }
+.inv-countdown-unit { display: flex; flex-direction: column; align-items: center; min-width: 72px; }
+.inv-countdown-num { font-variant-numeric: tabular-nums; line-height: 1; }
+.inv-countdown-label { font-family: var(--inv-f-body); font-size: .28em; letter-spacing: .15em; text-transform: uppercase; margin-top: .6em; opacity: .8; }
+.inv-countdown-boxes .inv-countdown-unit { padding: .45em .35em; border: 1px solid currentColor; border-radius: 12px; min-width: 2.1em; }
+.inv-countdown-circles .inv-countdown-unit { width: 2.4em; height: 2.4em; justify-content: center; border: 1px solid currentColor; border-radius: 50%; min-width: 0; }
+.inv-countdown-done { text-align: center; }
+/* ecrãs estreitos: as unidades dividem a largura em vez de quebrarem para outra linha */
+@container inv (max-width: 480px) {
+  .inv-countdown { flex-wrap: nowrap; }
+  .inv-countdown-unit { min-width: 0; flex: 1 1 0; max-width: 92px; }
+  .inv-countdown-boxes .inv-countdown-unit { padding: .4em .1em; }
+}
+
+.inv-map { overflow: hidden; }
+.inv-map iframe, .inv-video iframe, .inv-video video { width: 100%; height: 100%; border: 0; display: block; }
+.inv-video { overflow: hidden; position: relative; }
+
+/* Galeria */
+.inv-gallery { display: grid; grid-template-columns: repeat(var(--inv-cols, 3), 1fr); gap: var(--inv-gap, 8px); }
+.inv-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+.inv-gallery-masonry { display: block; columns: var(--inv-cols, 3); column-gap: var(--inv-gap, 8px); }
+.inv-gallery-masonry img { aspect-ratio: auto; margin-bottom: var(--inv-gap, 8px); break-inside: avoid; }
+.inv-gallery-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: var(--inv-gap, 8px); scrollbar-width: none; }
+.inv-gallery-carousel img { flex: 0 0 80%; aspect-ratio: 4 / 5; scroll-snap-align: center; }
+@container inv (max-width: 767px) { .inv-gallery:not(.inv-gallery-carousel) { --inv-cols: 2; } }
+
+/* Confirmação de presença */
+.inv-rsvp { margin: 0 auto; text-align: center; }
+.inv-rsvp-card { padding: 32px 24px; border-radius: 16px; background: rgba(255,255,255,.75); backdrop-filter: blur(6px); box-shadow: 0 10px 40px rgba(0,0,0,.06); }
+.inv-rsvp-title { font-family: var(--inv-f-heading); font-size: 28px; color: var(--inv-c-primary); margin-bottom: 8px; }
+.inv-rsvp-sub { font-size: 15px; opacity: .8; margin-bottom: 20px; }
+.inv-rsvp-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.inv-rsvp-btn {
+  font: 600 14px/1 var(--inv-f-body); letter-spacing: .08em; text-transform: uppercase;
+  padding: 14px 24px; border-radius: 999px; cursor: pointer; border: 1px solid var(--inv-rsvp-accent, var(--inv-c-primary));
+  background: transparent; color: var(--inv-rsvp-accent, var(--inv-c-primary)); transition: all .2s ease;
+}
+.inv-rsvp-btn.primary { background: var(--inv-rsvp-accent, var(--inv-c-primary)); color: #fff; }
+.inv-rsvp-btn:disabled { opacity: .5; cursor: default; }
+.inv-rsvp-people { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 20px; font-size: 15px; }
+.inv-rsvp-people select { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); background: #fff; }
+.inv-rsvp-done { font-family: var(--inv-f-heading); font-size: 22px; color: var(--inv-c-primary); }
+
+/* Animações de entrada (ativadas quando o nó entra no ecrã) */
+.inv-anim { opacity: 0; transition-property: opacity, transform; transition-timing-function: cubic-bezier(.2,.7,.2,1); }
+.inv-anim.inv-in { opacity: 1; transform: none !important; }
+.inv-anim-fade-up { transform: translateY(32px); }
+.inv-anim-fade-down { transform: translateY(-32px); }
+.inv-anim-fade-left { transform: translateX(32px); }
+.inv-anim-fade-right { transform: translateX(-32px); }
+.inv-anim-zoom { transform: scale(.85); }
+.inv-anim-flip { transform: perspective(600px) rotateX(35deg); }
+.inv-anim-slide-up { transform: translateY(80px); }
+
+/* Movimento contínuo: aplicado a um invólucro para não colidir com a rotação do frame */
+@keyframes inv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes inv-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes inv-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes inv-spin { to { transform: rotate(360deg); } }
+.inv-loop { width: 100%; height: 100%; }
+.inv-loop-float { animation: inv-float 4s ease-in-out infinite; }
+.inv-loop-pulse { animation: inv-pulse 3s ease-in-out infinite; }
+.inv-loop-sway { animation: inv-sway 5s ease-in-out infinite; transform-origin: 50% 0; }
+.inv-loop-spin { animation: inv-spin 18s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .inv-anim { opacity: 1; transform: none !important; transition: none; }
+  .inv-loop { animation: none !important; }
+}

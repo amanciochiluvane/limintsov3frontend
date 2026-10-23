@@ -1,0 +1,91 @@
+// Cliente da API do editor de convites (/api/convites).
+import axios from 'axios';
+import type { InviteDoc } from './documento/schema';
+
+const api = axios.create({
+  baseURL: `${import.meta.env.VITE_APP_BACKEND_URL}/api/convites`,
+  withCredentials: true,
+});
+
+export interface EventoContexto {
+  id: number;
+  tipo: string | null;
+  data: string | null;
+  hora: string | null;
+  local: string | null;
+  organizacao: string | null;
+  mapa: string | null;
+  galeria: string[];
+  fotoPerfil?: string | null;
+  siteUrl?: string | null;
+  conviteModo?: 'link_externo' | 'editor';
+  protagonistas: string[];
+}
+
+export interface ConviteDTO {
+  id: number;
+  evento_id: number;
+  template_id: number | null;
+  slug: string;
+  documento: InviteDoc;
+  revisao: number;
+  versao_publicada_id: number | null;
+  publicado_em: string | null;
+  updated_at: string;
+  url_publica: string;
+}
+
+export interface TemplateResumo {
+  id: number;
+  slug: string;
+  nome: string;
+  categoria: string | null;
+  tags: string[];
+  thumbnail_url: string | null;
+  origem: string;
+}
+
+export interface Versao { id: number; numero: number; nome: string | null; tipo: 'automatica' | 'nomeada' | 'publicacao'; created_at: string; publicada?: boolean }
+
+export interface AssetDTO { id: number; tipo: string; categoria: string | null; nome: string; url: string | null; svg: string | null; largura: number | null; altura: number | null; cores_editaveis: boolean; tags: string[] }
+
+export const conviteApi = {
+  doEvento: (eventoId: number | string) =>
+    api.get<{ convite: ConviteDTO | null; evento: EventoContexto }>(`/evento/${eventoId}`).then((r) => r.data),
+  criar: (eventoId: number | string, body: { template_id?: number; documento?: InviteDoc }) =>
+    api.post<{ convite: ConviteDTO; evento: EventoContexto }>(`/evento/${eventoId}`, body).then((r) => r.data),
+  guardar: (id: number, documento: InviteDoc, revisao: number) =>
+    api.put<{ revisao: number; updated_at: string }>(`/${id}/documento`, { documento, revisao }).then((r) => r.data),
+  publicar: (id: number) =>
+    api.post<{ url_publica: string; links_atualizados: number }>(`/${id}/publicar`, {}).then((r) => r.data),
+  versoes: (id: number) => api.get<Versao[]>(`/${id}/versoes`).then((r) => r.data),
+  versao: (id: number, versaoId: number) => api.get<Versao & { documento: InviteDoc }>(`/${id}/versoes/${versaoId}`).then((r) => r.data),
+  criarVersao: (id: number, nome: string) => api.post<Versao>(`/${id}/versoes`, { nome }).then((r) => r.data),
+
+  templates: (params: { categoria?: string; q?: string } = {}) => api.get<TemplateResumo[]>('/templates', { params }).then((r) => r.data),
+  template: (id: number) => api.get<TemplateResumo & { documento: InviteDoc }>(`/templates/${id}`).then((r) => r.data),
+  guardarTemplate: (body: { id?: number; nome: string; categoria?: string; tags?: string[]; documento: InviteDoc; thumbnail_url?: string }) =>
+    api.post<{ id: number; slug: string; nome: string }>('/templates', body).then((r) => r.data),
+
+  assets: (params: { tipo?: string; categoria?: string; q?: string } = {}) => api.get<AssetDTO[]>('/assets', { params }).then((r) => r.data),
+
+  upload: async (file: File, onProgress?: (pct: number) => void) => {
+    const form = new FormData();
+    form.append('ficheiro', file);
+    const r = await api.post<{ url: string }>('/uploads', form, {
+      onUploadProgress: (e) => e.total && onProgress?.(Math.round((e.loaded / e.total) * 100)),
+    });
+    return r.data.url;
+  },
+
+  publico: (slug: string) => api.get<{ documento: InviteDoc; evento: EventoContexto; publicado_em: string }>(`/publico/${slug}`).then((r) => r.data),
+  convidado: (token: string) =>
+    api.get<{ nome: string; validade: number | null; status: 'Pendente' | 'Confirmado' | 'Rejeitado'; numero_confirmado: number | null; mesa: string | null }>(`/publico/convidado/${encodeURIComponent(token)}`).then((r) => r.data),
+  responder: (token: string, confirmacao: boolean, numero_pessoas: number) =>
+    api.post<{ status: 'Confirmado' | 'Rejeitado'; numero_confirmado: number | null }>('/publico/presenca', { token, confirmacao, numero_pessoas }).then((r) => r.data),
+};
+
+export function apiError(e: unknown): string {
+  if (axios.isAxiosError(e)) return (e.response?.data as { error?: string } | undefined)?.error ?? (e.response ? `Erro ${e.response.status}` : 'Sem ligação ao servidor');
+  return e instanceof Error ? e.message : 'Erro inesperado';
+}

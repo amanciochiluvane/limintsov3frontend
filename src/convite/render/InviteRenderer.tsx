@@ -1,0 +1,269 @@
+// Renderizador do convite: o mesmo componente desenha a tela do editor, a pré-visualização
+// e o convite publicado que o convidado abre.
+import { createContext, memo, useContext, useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import type { Action, InviteDoc, Node, NodeOf } from '../documento/schema';
+import { sanitizeHtml } from '../documento/sanitize';
+import { applyVariables, type InviteContext } from '../documento/variables';
+import { documentCss, nodeClass, usedFonts } from './css';
+import { useGoogleFonts } from './fonts';
+import { recolorSvg, sanitizeSvg } from './svg';
+import { Countdown, Gallery, MapEmbed, Rsvp, Video, type RsvpHandler } from './widgets';
+import './invite.css';
+
+export type RenderMode = 'edit' | 'preview' | 'live';
+
+interface RenderEnv {
+  nodes: Record<string, Node>;
+  mode: RenderMode;
+  ctx: InviteContext;
+  rsvp?: RsvpHandler;
+  onAction?: (action: Action) => void;
+  /** Nó em edição de texto no editor: em vez do texto, desenha o editor fornecido (no mesmo sítio e com as mesmas classes). */
+  editingTextId?: string | null;
+  textEditor?: (node: NodeOf<'text'>, attrs: Common) => ReactNode;
+}
+
+const Env = createContext<RenderEnv | null>(null);
+const useEnv = () => useContext(Env)!;
+
+export interface InviteRendererProps {
+  doc: InviteDoc;
+  mode: RenderMode;
+  ctx?: InviteContext;
+  rsvp?: RsvpHandler;
+  onAction?: (action: Action) => void;
+  editingTextId?: string | null;
+  textEditor?: (node: NodeOf<'text'>, attrs: Common) => ReactNode;
+  className?: string;
+  style?: CSSProperties;
+}
+
+export function InviteRenderer({ doc, mode, ctx = {}, rsvp, onAction, editingTextId, textEditor, className, style }: InviteRendererProps) {
+  const css = useMemo(() => documentCss(doc), [doc]);
+  useGoogleFonts(useMemo(() => usedFonts(doc), [doc]));
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEntranceAnimations(rootRef, mode === 'live' || mode === 'preview');
+
+  const env = useMemo<RenderEnv>(
+    () => ({ nodes: doc.nodes, mode, ctx: { ...ctx, locale: doc.meta.locale }, rsvp, onAction, editingTextId, textEditor }),
+    [doc.nodes, mode, ctx, doc.meta.locale, rsvp, onAction, editingTextId, textEditor]
+  );
+
+  return (
+    <Env.Provider value={env}>
+      <style>{css}</style>
+      <div ref={rootRef} className={`inv-root${mode === 'edit' ? ' inv-editing' : ''}${className ? ` ${className}` : ''}`} style={style} lang={doc.meta.locale}>
+        {doc.root.map((id) => <NodeView key={id} id={id} />)}
+      </div>
+    </Env.Provider>
+  );
+}
+
+/** Ativa as animações de entrada quando os nós entram no ecrã. */
+function useEntranceAnimations(rootRef: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !enabled) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('inv-in');
+          io.unobserve(e.target);
+        }
+      }),
+      { threshold: 0.12, rootMargin: '0px 0px -5% 0px' }
+    );
+    const observe = () => root.querySelectorAll('.inv-anim:not(.inv-in)').forEach((el) => io.observe(el));
+    observe();
+    const mo = new MutationObserver(observe);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => { io.disconnect(); mo.disconnect(); };
+  }, [rootRef, enabled]);
+}
+
+const NodeView = memo(function NodeView({ id }: { id: string }) {
+  const env = useEnv();
+  const node = env.nodes[id];
+  if (!node) return null;
+  return <NodeElement node={node} />;
+});
+
+function animationProps(node: Node, mode: RenderMode): { className: string; style?: CSSProperties } {
+  const a = node.animation;
+  if (!a || a.entrance === 'none' || mode === 'edit') return { className: '' };
+  return {
+    className: ` inv-anim inv-anim-${a.entrance}`,
+    style: { transitionDuration: `${a.duration}ms`, transitionDelay: `${a.delay}ms` },
+  };
+}
+
+function withLoop(node: Node, mode: RenderMode, children: ReactNode) {
+  const loop = node.animation?.loop;
+  if (!loop || loop === 'none' || mode === 'edit') return children;
+  return <div className={`inv-loop inv-loop-${loop}`}>{children}</div>;
+}
+
+function actionHref(action: Action | undefined): string | undefined {
+  if (!action) return undefined;
+  switch (action.kind) {
+    case 'url': return action.href;
+    case 'whatsapp': return `https://wa.me/${action.phone.replace(/\D/g, '')}${action.text ? `?text=${encodeURIComponent(action.text)}` : ''}`;
+    case 'scroll': return `#${action.target}`;
+    default: return undefined;
+  }
+}
+
+function useActionHandler(action: Action | undefined) {
+  const { mode, onAction } = useEnv();
+  return (e: MouseEvent) => {
+    if (mode === 'edit') { e.preventDefault(); return; }
+    if (!action || action.kind === 'none') return;
+    if (action.kind === 'scroll') {
+      e.preventDefault();
+      document.querySelector(`[data-node-id="${action.target}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (action.kind === 'url' || action.kind === 'whatsapp') return; // o <a> trata
+    e.preventDefault();
+    onAction?.(action);
+  };
+}
+
+function NodeElement({ node }: { node: Node }) {
+  const env = useEnv();
+  const anim = animationProps(node, env.mode);
+  const common = {
+    className: `${nodeClass(node.id)}${anim.className}`,
+    style: anim.style,
+    'data-node-id': node.id,
+    'data-node-type': node.type,
+    ...(node.position === 'free' ? { 'data-free': '' } : {}),
+  };
+
+  switch (node.type) {
+    case 'section':
+      return (
+        <section {...common} className={`inv-section ${common.className}`} id={node.props.anchor || undefined}>
+          <div className="inv-sec-inner">
+            {node.children.filter((c) => env.nodes[c]?.position !== 'free').map((c) => <NodeView key={c} id={c} />)}
+          </div>
+          {node.children.filter((c) => env.nodes[c]?.position === 'free').map((c) => <NodeView key={c} id={c} />)}
+        </section>
+      );
+    case 'container':
+      return <ContainerElement node={node} common={common} />;
+    case 'text':
+      return <TextElement node={node} common={common} />;
+    case 'image':
+      return <ImageElement node={node} common={common} />;
+    case 'decoration':
+      return <DecorationElement node={node} common={common} />;
+    case 'shape':
+      return <div {...common} className={`inv-shape inv-shape-${node.props.shape} ${common.className}`}>{withLoop(node, env.mode, null)}</div>;
+    case 'button':
+      return <ButtonElement node={node} common={common} />;
+    case 'divider':
+      return (
+        <div {...common} className={`inv-divider ${common.className}`}>
+          {node.props.variant === 'ornament'
+            ? <div className="inv-divider-ornament"><span>{node.props.ornament || '❦'}</span></div>
+            : <div className={`inv-divider-${node.props.variant}`} />}
+        </div>
+      );
+    case 'spacer':
+      return <div {...common} className={`inv-spacer ${common.className}`} />;
+    case 'countdown':
+      return (
+        <div {...common} className={`inv-countdown inv-countdown-${node.props.variant} ${common.className}`}>
+          <Countdown node={node} ctx={env.ctx} />
+        </div>
+      );
+    case 'map':
+      return <div {...common} className={`inv-map ${common.className}`}><MapEmbed node={node} ctx={env.ctx} interactive={env.mode !== 'edit'} /></div>;
+    case 'rsvp':
+      return <div {...common} className={`inv-rsvp ${common.className}`} id="confirmar"><Rsvp node={node} handler={env.rsvp} interactive={env.mode === 'live'} /></div>;
+    case 'video':
+      return <div {...common} className={`inv-video ${common.className}`}><Video node={node} interactive={env.mode !== 'edit'} /></div>;
+    case 'gallery':
+      return (
+        <div {...common} className={`inv-gallery inv-gallery-${node.props.layout} ${common.className}`} style={{ ...common.style, ['--inv-cols' as string]: node.props.columns }}>
+          <Gallery node={node} ctx={env.ctx} />
+        </div>
+      );
+    case 'icon':
+      return <IconElement node={node} common={common} />;
+  }
+}
+
+export type Common = { className: string; style?: CSSProperties; 'data-node-id': string; 'data-node-type': string };
+
+function ContainerElement({ node, common }: { node: NodeOf<'container'>; common: Common }) {
+  const env = useEnv();
+  const onClick = useActionHandler(node.props.action);
+  const children = node.children.map((c) => <NodeView key={c} id={c} />);
+  const href = actionHref(node.props.action);
+  if (node.props.action && node.props.action.kind !== 'none') {
+    return <a {...common} className={`inv-container ${common.className}`} href={href ?? '#'} onClick={onClick} target={node.props.action.kind === 'url' && node.props.action.newTab ? '_blank' : undefined} rel="noopener noreferrer">{withLoop(node, env.mode, children)}</a>;
+  }
+  return <div {...common} className={`inv-container ${common.className}`}>{children}</div>;
+}
+
+function TextElement({ node, common }: { node: NodeOf<'text'>; common: Common }) {
+  const env = useEnv();
+  const html = useMemo(
+    () => applyVariables(sanitizeHtml(node.props.html), env.ctx, env.mode === 'live' ? 'empty' : 'sample'),
+    [node.props.html, env.ctx, env.mode]
+  );
+  if (env.editingTextId === node.id && env.textEditor) {
+    return <>{env.textEditor(node, { ...common, className: `inv-text ${common.className}` })}</>;
+  }
+  const Tag = node.props.tag;
+  return <Tag {...common} className={`inv-text ${common.className}`} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+function ImageElement({ node, common }: { node: NodeOf<'image'>; common: Common }) {
+  const env = useEnv();
+  const onClick = useActionHandler(node.props.action);
+  const mask = node.props.mask !== 'none' ? ` inv-mask-${node.props.mask}` : '';
+  if (!node.props.src) {
+    if (env.mode === 'live') return null;
+    return <div {...common} className={`inv-image inv-image-placeholder${mask} ${common.className}`}>Imagem</div>;
+  }
+  const img = <img src={node.props.src} alt={node.props.alt} loading="lazy" draggable={false} />;
+  const href = actionHref(node.props.action);
+  if (node.props.action && node.props.action.kind !== 'none') {
+    return <a {...common} className={`inv-image${mask} ${common.className}`} href={href ?? '#'} onClick={onClick} target="_blank" rel="noopener noreferrer">{withLoop(node, env.mode, img)}</a>;
+  }
+  return <div {...common} className={`inv-image${mask} ${common.className}`}>{withLoop(node, env.mode, img)}</div>;
+}
+
+function DecorationElement({ node, common }: { node: NodeOf<'decoration'>; common: Common }) {
+  const env = useEnv();
+  const svg = useMemo(() => (node.props.svg ? recolorSvg(sanitizeSvg(node.props.svg), node.props.colors) : null), [node.props.svg, node.props.colors]);
+  let content: ReactNode = null;
+  if (svg) content = <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: svg }} />;
+  else if (node.props.src) content = <img src={node.props.src} alt="" loading="lazy" draggable={false} />;
+  else if (env.mode !== 'live') content = <div className="inv-image-placeholder" style={{ width: '100%', height: '100%', minHeight: 0 }}>Decoração</div>;
+  return <div {...common} className={`inv-decoration ${common.className}`} aria-hidden="true">{withLoop(node, env.mode, content)}</div>;
+}
+
+function ButtonElement({ node, common }: { node: NodeOf<'button'>; common: Common }) {
+  const onClick = useActionHandler(node.props.action);
+  const href = actionHref(node.props.action);
+  const external = node.props.action.kind === 'url' ? node.props.action.newTab : node.props.action.kind === 'whatsapp';
+  return (
+    <a {...common} className={`inv-button ${common.className}`} href={href ?? '#'} onClick={onClick} target={external ? '_blank' : undefined} rel="noopener noreferrer" role="button">
+      {node.props.label}
+    </a>
+  );
+}
+
+function IconElement({ node, common }: { node: NodeOf<'icon'>; common: Common }) {
+  const svg = useMemo(() => sanitizeSvg(node.props.svg), [node.props.svg]);
+  const onClick = useActionHandler(node.props.action);
+  const inner = <span style={{ display: 'block', width: '100%', height: '100%', fill: 'currentColor' }} dangerouslySetInnerHTML={{ __html: svg }} />;
+  if (node.props.action && node.props.action.kind !== 'none') {
+    return <a {...common} href={actionHref(node.props.action) ?? '#'} onClick={onClick} target="_blank" rel="noopener noreferrer">{inner}</a>;
+  }
+  return <div {...common}>{inner}</div>;
+}

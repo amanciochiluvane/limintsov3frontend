@@ -1,4 +1,5 @@
 import './App.css'
+import { lazy, Suspense } from 'react'
 import { Route, BrowserRouter, Routes } from 'react-router-dom'
 
 import Login from './paginas/Login/Login';
@@ -29,6 +30,12 @@ import CrystalV3 from "./paginas/Templates/Crystal/Crystal-V3/CrystalV3"
 import CrystalV4 from './paginas/Templates/Crystal/Crystal-V4/CrystalV4';
 
 
+// Editor de convites e convite público: carregados só quando são abertos
+const editorRoutes = () => import('./paginas/ConviteEditor/ConviteEditorRoutes');
+const ConviteEditorRoute = lazy(() => editorRoutes().then((m) => ({ default: m.ConviteEditorRoute })));
+const TemplateEditorRoute = lazy(() => editorRoutes().then((m) => ({ default: m.TemplateEditorRoute })));
+const PublicInviteRoute = lazy(() => import('./paginas/ConviteEditor/PublicInviteRoute'));
+
 function App() {
 
   return (
@@ -56,6 +63,12 @@ function App() {
           <Route path="/terms-of-service" element={<TermsOfService />} />
           <Route path="/dashboard" element={<UserRoute><NewDashboard /></UserRoute>} />
           <Route path='/mesas' element={<UserRoute><EventFloorPlan /></UserRoute>} />
+
+          {/* Editor de convites */}
+          <Route path="/convite/editor" element={<UserRoute><Suspense fallback={null}><ConviteEditorRoute /></Suspense></UserRoute>} />
+          <Route path="/admin/convites/:eventoId" element={<AdminRoute><Suspense fallback={null}><ConviteEditorRoute /></Suspense></AdminRoute>} />
+          <Route path="/admin/templates/:templateId" element={<AdminRoute><Suspense fallback={null}><TemplateEditorRoute /></Suspense></AdminRoute>} />
+          <Route path="/c/:slug" element={<Suspense fallback={null}><PublicInviteRoute /></Suspense>} />
 
         </Routes>
       </BrowserRouter>

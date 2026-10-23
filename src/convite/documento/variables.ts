@@ -1,0 +1,103 @@
+// Variáveis dinâmicas no texto: {{convidado.nome}}, {{evento.data}}, ...
+// No convite publicado vêm do convidado (pelo token do link) e do evento;
+// no editor mostram os dados do evento e um convidado de exemplo.
+
+export interface InviteContext {
+  convidado?: { nome?: string; mesa?: string | null; validade?: number | null } | null;
+  evento?: {
+    tipo?: string | null;
+    data?: string | null; // ISO yyyy-mm-dd
+    hora?: string | null; // HH:MM[:SS]
+    local?: string | null;
+    organizacao?: string | null;
+    mapa?: string | null;
+    galeria?: string[];
+    protagonistas?: string[];
+  } | null;
+  locale?: 'pt' | 'en';
+}
+
+export interface VariableDef {
+  key: string;
+  label: string;
+  sample: string;
+}
+
+export const VARIABLES: VariableDef[] = [
+  { key: 'convidado.nome', label: 'Nome do convidado', sample: 'Ana e Carlos' },
+  { key: 'convidado.mesa', label: 'Mesa do convidado', sample: 'Mesa 7' },
+  { key: 'convidado.lugares', label: 'Nº de lugares', sample: '2' },
+  { key: 'protagonistas', label: 'Nomes dos protagonistas', sample: 'Maria & João' },
+  { key: 'evento.data', label: 'Data do evento', sample: '12 de dezembro de 2026' },
+  { key: 'evento.dia', label: 'Dia', sample: '12' },
+  { key: 'evento.mes', label: 'Mês', sample: 'dezembro' },
+  { key: 'evento.ano', label: 'Ano', sample: '2026' },
+  { key: 'evento.diaSemana', label: 'Dia da semana', sample: 'sábado' },
+  { key: 'evento.hora', label: 'Hora', sample: '15:00' },
+  { key: 'evento.local', label: 'Local', sample: 'Quinta das Flores, Maputo' },
+  { key: 'evento.organizacao', label: 'Organização', sample: 'Família Silva' },
+];
+
+const VAR_RE = /\{\{\s*([\w.]+)\s*\}\}/g;
+
+function dateParts(iso: string | null | undefined, locale: 'pt' | 'en') {
+  if (!iso) return null;
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  const loc = locale === 'en' ? 'en-GB' : 'pt-PT';
+  return {
+    data: d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' }),
+    dia: String(d.getDate()),
+    mes: d.toLocaleDateString(loc, { month: 'long' }),
+    ano: String(d.getFullYear()),
+    diaSemana: d.toLocaleDateString(loc, { weekday: 'long' }),
+  };
+}
+
+function joinNames(names: string[] | undefined, locale: 'pt' | 'en') {
+  if (!names?.length) return '';
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(', ')} ${locale === 'en' ? '&' : '&'} ${names[names.length - 1]}`;
+}
+
+/** Valor de uma variável; `null` quando não há dados (o editor mostra o exemplo). */
+export function variableValue(key: string, ctx: InviteContext): string | null {
+  const locale = ctx.locale ?? 'pt';
+  const ev = ctx.evento ?? {};
+  const cv = ctx.convidado ?? {};
+  const parts = dateParts(ev.data, locale);
+  switch (key) {
+    case 'convidado.nome': return cv.nome?.trim() || null;
+    case 'convidado.mesa': return cv.mesa?.trim() || null;
+    case 'convidado.lugares': return cv.validade != null ? String(cv.validade) : null;
+    case 'protagonistas': return joinNames(ev.protagonistas, locale) || null;
+    case 'evento.data': return parts?.data ?? null;
+    case 'evento.dia': return parts?.dia ?? null;
+    case 'evento.mes': return parts?.mes ?? null;
+    case 'evento.ano': return parts?.ano ?? null;
+    case 'evento.diaSemana': return parts?.diaSemana ?? null;
+    case 'evento.hora': return ev.hora ? ev.hora.slice(0, 5) : null;
+    case 'evento.local': return ev.local?.trim() || null;
+    case 'evento.organizacao': return ev.organizacao?.trim() || null;
+    default: return null;
+  }
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * Substitui as variáveis num HTML já sanitizado. `fallback`:
+ *  - 'sample' (editor): mostra o valor de exemplo quando não há dados;
+ *  - 'empty' (convite publicado): remove a variável.
+ */
+export function applyVariables(html: string, ctx: InviteContext, fallback: 'sample' | 'empty'): string {
+  return html.replace(VAR_RE, (_m, key: string) => {
+    const value = variableValue(key, ctx);
+    if (value != null) return escapeHtml(value);
+    if (fallback === 'sample') return escapeHtml(VARIABLES.find((v) => v.key === key)?.sample ?? '');
+    return '';
+  });
+}
+
+export const hasVariables = (html: string) => /\{\{\s*[\w.]+\s*\}\}/.test(html);

@@ -1,0 +1,367 @@
+// Esquema do documento de convite (o "nosso JSON").
+//
+// Estrutura plana, como no Figma: todos os nós vivem em `nodes` (id → nó) e cada nó
+// conhece o pai e, se for um contentor, a ordem dos filhos. As secções de topo estão
+// em `root`, de cima para baixo. A estrutura plana facilita mover nós entre contentores,
+// a colaboração (cada nó é um Y.Map) e o desfazer.
+//
+// Responsivo: cada estilo e cada posição livre tem um valor para computador e, opcionalmente,
+// sobreposições para tablet e telemóvel. O tablet herda do computador e o telemóvel do
+// tablet (o mesmo modelo do Elementor), por isso só se guarda o que muda.
+import { z } from 'zod';
+
+export const SCHEMA_VERSION = 1;
+
+export const BREAKPOINTS = ['desktop', 'tablet', 'mobile'] as const;
+export type Breakpoint = (typeof BREAKPOINTS)[number];
+
+/** Largura máxima (px) de cada breakpoint e largura usada na tela do editor. */
+export const BREAKPOINT_MAX: Record<Breakpoint, number> = { desktop: Infinity, tablet: 1024, mobile: 767 };
+export const BREAKPOINT_CANVAS: Record<Breakpoint, number> = { desktop: 1280, tablet: 820, mobile: 390 };
+
+// ─── Valores base ─────────────────────────────────────────────────────────────
+
+/** Cor: hex/rgb(a) ou referência a uma cor do tema ("$primary"). */
+export const Color = z.string();
+
+/** Comprimento CSS restrito: número (px) ou texto com unidade ("100%", "auto", "60vh"). */
+export const Length = z.union([z.number(), z.string().regex(/^(auto|-?\d+(\.\d+)?(px|%|vh|vw|em|rem)|fit-content|max-content)$/)]);
+export type Length = z.infer<typeof Length>;
+
+export const Spacing = z.tuple([z.number(), z.number(), z.number(), z.number()]); // cima, direita, baixo, esquerda
+export type Spacing = z.infer<typeof Spacing>;
+
+export const GradientStop = z.object({ color: Color, at: z.number().min(0).max(100) });
+
+export const Fill = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('none') }),
+  z.object({ kind: z.literal('color'), color: Color }),
+  z.object({
+    kind: z.literal('gradient'),
+    type: z.enum(['linear', 'radial']),
+    angle: z.number(),
+    stops: z.array(GradientStop).min(2),
+  }),
+  z.object({
+    kind: z.literal('image'),
+    src: z.string(),
+    size: z.enum(['cover', 'contain', 'auto']).default('cover'),
+    position: z.string().default('center center'),
+    repeat: z.boolean().default(false),
+    fixed: z.boolean().optional(),
+    overlay: Color.optional(),
+  }),
+]);
+export type Fill = z.infer<typeof Fill>;
+
+export const Border = z.object({ width: z.number().min(0), style: z.enum(['solid', 'dashed', 'dotted', 'double']), color: Color });
+export const Shadow = z.object({ x: z.number(), y: z.number(), blur: z.number().min(0), spread: z.number(), color: Color });
+
+// ─── Estilo (responsivo) ──────────────────────────────────────────────────────
+
+export const Style = z
+  .object({
+    // caixa
+    width: Length,
+    maxWidth: Length,
+    height: Length,
+    minHeight: Length,
+    padding: Spacing,
+    margin: Spacing,
+    // layout dos filhos (secções e contentores)
+    direction: z.enum(['row', 'column', 'row-reverse', 'column-reverse']),
+    justify: z.enum(['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly']),
+    align: z.enum(['start', 'center', 'end', 'stretch', 'baseline']),
+    alignSelf: z.enum(['auto', 'start', 'center', 'end', 'stretch']),
+    gap: z.number().min(0),
+    wrap: z.boolean(),
+    grow: z.number().min(0),
+    // aparência
+    background: Fill,
+    color: Color,
+    opacity: z.number().min(0).max(1),
+    radius: z.union([z.number(), Spacing]),
+    border: Border,
+    shadow: Shadow,
+    blur: z.number().min(0),
+    blendMode: z.enum(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'soft-light']),
+    overflow: z.enum(['visible', 'hidden']),
+    // tipografia
+    fontFamily: z.string(), // nome da fonte ou "$heading" / "$body" / "$script"
+    fontSize: z.number().min(1),
+    fontWeight: z.number().min(100).max(900),
+    fontStyle: z.enum(['normal', 'italic']),
+    lineHeight: z.number().min(0.5),
+    letterSpacing: z.number(),
+    textAlign: z.enum(['left', 'center', 'right', 'justify']),
+    textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']),
+    textDecoration: z.enum(['none', 'underline', 'line-through']),
+    textShadow: Shadow,
+    // imagem
+    objectFit: z.enum(['cover', 'contain', 'fill']),
+    objectPosition: z.string(),
+    aspectRatio: z.string().regex(/^\d+(\.\d+)?\s*\/\s*\d+(\.\d+)?$|^auto$/),
+    // visibilidade neste breakpoint (o Elementor chama-lhe "ocultar no telemóvel")
+    hidden: z.boolean(),
+  })
+  .partial();
+export type Style = z.infer<typeof Style>;
+
+export const ResponsiveStyle = z.object({
+  desktop: Style,
+  tablet: Style.optional(),
+  mobile: Style.optional(),
+});
+export type ResponsiveStyle = z.infer<typeof ResponsiveStyle>;
+
+// ─── Posição livre (decorações, flores, anéis...) ─────────────────────────────
+
+/**
+ * Um nó "livre" fica fora do fluxo, posicionado dentro da secção.
+ * x é medido a partir da âncora horizontal: assim uma flor no canto direito
+ * continua no canto direito quando a secção encolhe.
+ */
+export const Frame = z.object({
+  anchorX: z.enum(['left', 'center', 'right']),
+  x: z.number(),
+  y: z.number(),
+  w: z.number().min(1),
+  h: z.number().min(1),
+  rotation: z.number(),
+  flipX: z.boolean().optional(),
+  flipY: z.boolean().optional(),
+  z: z.number().int(), // ordem acima (positivo) ou abaixo (negativo) do conteúdo
+});
+export type Frame = z.infer<typeof Frame>;
+
+export const ResponsiveFrame = z.object({
+  desktop: Frame,
+  tablet: Frame.optional(),
+  mobile: Frame.optional(),
+});
+export type ResponsiveFrame = z.infer<typeof ResponsiveFrame>;
+
+// ─── Ações (botões, imagens com ligação) ──────────────────────────────────────
+
+export const Action = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('none') }),
+  z.object({ kind: z.literal('url'), href: z.string(), newTab: z.boolean().default(true) }),
+  z.object({ kind: z.literal('rsvp') }), // abre/rola até à confirmação de presença
+  z.object({ kind: z.literal('map') }), // abre o local do evento no mapa
+  z.object({ kind: z.literal('calendar') }), // adiciona o evento ao calendário
+  z.object({ kind: z.literal('whatsapp'), phone: z.string(), text: z.string().optional() }),
+  z.object({ kind: z.literal('scroll'), target: z.string() }), // id de um nó
+]);
+export type Action = z.infer<typeof Action>;
+
+export const Animation = z.object({
+  entrance: z.enum(['none', 'fade', 'fade-up', 'fade-down', 'fade-left', 'fade-right', 'zoom', 'flip', 'slide-up']),
+  duration: z.number().min(0).max(5000),
+  delay: z.number().min(0).max(10000),
+  loop: z.enum(['none', 'float', 'pulse', 'sway', 'spin']).optional(), // movimento contínuo (ex.: pétalas)
+});
+export type Animation = z.infer<typeof Animation>;
+
+// ─── Nós ──────────────────────────────────────────────────────────────────────
+
+const base = {
+  id: z.string(),
+  parent: z.string().nullable(),
+  name: z.string().optional(), // nome nas camadas
+  locked: z.boolean().optional(),
+  style: ResponsiveStyle,
+  /** 'flow' = no fluxo do contentor; 'free' = posicionado livremente na secção (usa frame). */
+  position: z.enum(['flow', 'free']),
+  frame: ResponsiveFrame.optional(),
+  animation: Animation.optional(),
+};
+
+const containerBase = { ...base, children: z.array(z.string()) };
+
+export const SectionNode = z.object({
+  ...containerBase,
+  type: z.literal('section'),
+  props: z.object({
+    contentWidth: z.enum(['boxed', 'full']), // boxed = conteúdo limitado a page.contentWidth
+    anchor: z.string().optional(), // âncora para ligações (#programa)
+  }),
+});
+
+export const ContainerNode = z.object({
+  ...containerBase,
+  type: z.literal('container'),
+  props: z.object({ action: Action.optional() }),
+});
+
+/**
+ * Texto rico guardado como HTML restrito (p, br, strong, em, u, s, span[style], a[href]).
+ * Pode conter variáveis {{convidado.nome}}, {{evento.data}}, ... — ver variables.ts.
+ */
+export const TextNode = z.object({
+  ...base,
+  type: z.literal('text'),
+  props: z.object({ html: z.string(), tag: z.enum(['p', 'h1', 'h2', 'h3', 'h4', 'div']).default('p') }),
+});
+
+export const ImageNode = z.object({
+  ...base,
+  type: z.literal('image'),
+  props: z.object({
+    src: z.string(),
+    alt: z.string().default(''),
+    mask: z.enum(['none', 'circle', 'rounded', 'arch', 'heart', 'oval']).default('none'),
+    action: Action.optional(),
+  }),
+});
+
+/** Elemento decorativo da biblioteca (flores, anéis, molduras). SVG pode ter cores editáveis. */
+export const DecorationNode = z.object({
+  ...base,
+  type: z.literal('decoration'),
+  props: z.object({
+    assetId: z.number().int().optional(),
+    src: z.string().optional(), // imagem raster ou SVG por URL
+    svg: z.string().optional(), // SVG inline (cores editáveis)
+    colors: z.record(z.string(), Color).optional(), // cor original → nova cor
+  }),
+});
+
+export const ShapeNode = z.object({
+  ...base,
+  type: z.literal('shape'),
+  props: z.object({ shape: z.enum(['rect', 'ellipse', 'line', 'arch']) }),
+});
+
+export const ButtonNode = z.object({
+  ...base,
+  type: z.literal('button'),
+  props: z.object({ label: z.string(), action: Action, icon: z.string().optional() }),
+});
+
+export const DividerNode = z.object({
+  ...base,
+  type: z.literal('divider'),
+  props: z.object({ variant: z.enum(['line', 'double', 'dots', 'ornament']), ornament: z.string().optional() }),
+});
+
+export const SpacerNode = z.object({ ...base, type: z.literal('spacer'), props: z.object({}) });
+
+export const CountdownNode = z.object({
+  ...base,
+  type: z.literal('countdown'),
+  props: z.object({
+    target: z.string(), // "evento" (data/hora do evento) ou data ISO
+    show: z.object({ days: z.boolean(), hours: z.boolean(), minutes: z.boolean(), seconds: z.boolean() }),
+    labels: z.object({ days: z.string(), hours: z.string(), minutes: z.string(), seconds: z.string() }),
+    variant: z.enum(['boxes', 'minimal', 'circles']),
+    finishedText: z.string().default(''),
+  }),
+});
+
+export const MapNode = z.object({
+  ...base,
+  type: z.literal('map'),
+  props: z.object({ source: z.enum(['evento', 'custom']), query: z.string().optional(), zoom: z.number().min(1).max(20).default(15) }),
+});
+
+export const RsvpNode = z.object({
+  ...base,
+  type: z.literal('rsvp'),
+  props: z.object({ variant: z.enum(['card', 'inline']), title: z.string(), accentColor: Color.optional() }),
+});
+
+export const VideoNode = z.object({
+  ...base,
+  type: z.literal('video'),
+  props: z.object({ url: z.string(), autoplay: z.boolean(), muted: z.boolean(), loop: z.boolean(), controls: z.boolean() }),
+});
+
+export const GalleryNode = z.object({
+  ...base,
+  type: z.literal('gallery'),
+  props: z.object({
+    source: z.enum(['evento', 'custom']), // fotos da galeria do evento ou escolhidas aqui
+    images: z.array(z.object({ src: z.string(), alt: z.string().default('') })),
+    layout: z.enum(['grid', 'masonry', 'carousel']),
+    columns: z.number().int().min(1).max(6),
+  }),
+});
+
+export const IconNode = z.object({
+  ...base,
+  type: z.literal('icon'),
+  props: z.object({ svg: z.string(), action: Action.optional() }),
+});
+
+export const Node = z.discriminatedUnion('type', [
+  SectionNode,
+  ContainerNode,
+  TextNode,
+  ImageNode,
+  DecorationNode,
+  ShapeNode,
+  ButtonNode,
+  DividerNode,
+  SpacerNode,
+  CountdownNode,
+  MapNode,
+  RsvpNode,
+  VideoNode,
+  GalleryNode,
+  IconNode,
+]);
+export type Node = z.infer<typeof Node>;
+export type NodeType = Node['type'];
+export type NodeOf<T extends NodeType> = Extract<Node, { type: T }>;
+export type ContainerLike = NodeOf<'section'> | NodeOf<'container'>;
+
+export const CONTAINER_TYPES = ['section', 'container'] as const;
+export const isContainer = (n: Node): n is ContainerLike => n.type === 'section' || n.type === 'container';
+
+// ─── Documento ────────────────────────────────────────────────────────────────
+
+export const Theme = z.object({
+  colors: z.object({
+    primary: Color,
+    secondary: Color,
+    accent: Color,
+    text: Color,
+    muted: Color,
+    background: Color,
+  }),
+  fonts: z.object({ heading: z.string(), body: z.string(), script: z.string() }),
+});
+export type Theme = z.infer<typeof Theme>;
+
+export const InviteDoc = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  meta: z.object({ title: z.string(), locale: z.enum(['pt', 'en']) }),
+  theme: Theme,
+  page: z.object({
+    background: Fill,
+    contentWidth: z.number().min(320).max(1920), // largura do conteúdo "boxed" no computador
+    music: z.object({ src: z.string(), autoplay: z.boolean() }).optional(),
+  }),
+  root: z.array(z.string()),
+  nodes: z.record(z.string(), Node),
+});
+export type InviteDoc = z.infer<typeof InviteDoc>;
+
+/** Valida a coerência estrutural (pais/filhos), que o Zod sozinho não verifica. */
+export function validateStructure(doc: InviteDoc): string[] {
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  const visit = (id: string, parent: string | null) => {
+    const n = doc.nodes[id];
+    if (!n) return errors.push(`nó em falta: ${id}`);
+    if (seen.has(id)) return errors.push(`nó repetido na árvore: ${id}`);
+    seen.add(id);
+    if (n.parent !== parent) errors.push(`pai incoerente em ${id}`);
+    if (parent === null && n.type !== 'section') errors.push(`nó de topo não é secção: ${id}`);
+    if (n.position === 'free' && !n.frame) errors.push(`nó livre sem frame: ${id}`);
+    if (isContainer(n)) n.children.forEach((c) => visit(c, id));
+  };
+  doc.root.forEach((id) => visit(id, null));
+  for (const id of Object.keys(doc.nodes)) if (!seen.has(id)) errors.push(`nó órfão: ${id}`);
+  return errors;
+}

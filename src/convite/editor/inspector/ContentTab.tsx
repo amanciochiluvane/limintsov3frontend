@@ -1,0 +1,218 @@
+// Separador "Conteúdo": o que cada tipo de elemento mostra.
+import { useMemo } from 'react';
+import { LuPlus, LuTrash2 } from 'react-icons/lu';
+import type { Node, NodeOf } from '../../documento/schema';
+import { VARIABLES } from '../../documento/variables';
+import { svgColors } from '../../render/svg';
+import { setProps } from '../state/ops';
+import { useEditor, useEditorStore } from '../state/store';
+import { usePickImage } from '../shell/ImagePicker';
+import { ActionField } from './ActionField';
+import { ColorField, Group, NumberField, Row, Segmented, Select, TextField, Toggle } from './controls';
+
+export function ContentTab({ node }: { node: Node }) {
+  const store = useEditorStore();
+  const set = (patch: Record<string, unknown>) => setProps(store.getState().ydoc, [node.id], patch);
+
+  switch (node.type) {
+    case 'text': return <TextContent node={node} set={set} />;
+    case 'image': return <ImageContent node={node} set={set} />;
+    case 'decoration': return <DecorationContent node={node} set={set} />;
+    case 'button':
+      return (
+        <Group title="Botão">
+          <Row label="Texto"><TextField value={node.props.label} onChange={(label) => set({ label })} /></Row>
+          <ActionField value={node.props.action} onChange={(action) => set({ action })} />
+        </Group>
+      );
+    case 'countdown': return <CountdownContent node={node} set={set} />;
+    case 'map':
+      return (
+        <Group title="Mapa">
+          <Row label="Local">
+            <Segmented value={node.props.source} onChange={(source) => set({ source })} options={[{ value: 'evento', label: 'Do evento' }, { value: 'custom', label: 'Outro' }]} />
+          </Row>
+          {node.props.source === 'custom' && <Row label="Morada"><TextField value={node.props.query ?? ''} onChange={(query) => set({ query })} placeholder="Nome do local ou morada" /></Row>}
+          <Row label="Zoom"><NumberField value={node.props.zoom} min={1} max={20} onChange={(zoom) => set({ zoom: zoom ?? 15 })} /></Row>
+        </Group>
+      );
+    case 'rsvp':
+      return (
+        <Group title="Confirmação de presença">
+          <Row label="Título"><TextField value={node.props.title} onChange={(title) => set({ title })} /></Row>
+          <Row label="Estilo"><Segmented value={node.props.variant} onChange={(variant) => set({ variant })} options={[{ value: 'card', label: 'Cartão' }, { value: 'inline', label: 'Simples' }]} /></Row>
+          <Row label="Cor"><ColorField value={node.props.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
+          <div className="ed-hint">O convidado confirma pelo link pessoal que recebe. As respostas aparecem na lista de convidados.</div>
+        </Group>
+      );
+    case 'video':
+      return (
+        <Group title="Vídeo">
+          <Row label="Endereço"><TextField value={node.props.url} onChange={(url) => set({ url })} placeholder="YouTube, Vimeo ou .mp4" /></Row>
+          <Row label="Automático"><Toggle value={node.props.autoplay} onChange={(autoplay) => set({ autoplay })} /></Row>
+          <Row label="Sem som"><Toggle value={node.props.muted} onChange={(muted) => set({ muted })} /></Row>
+          <Row label="Repetir"><Toggle value={node.props.loop} onChange={(loop) => set({ loop })} /></Row>
+          <Row label="Controlos"><Toggle value={node.props.controls} onChange={(controls) => set({ controls })} /></Row>
+        </Group>
+      );
+    case 'gallery': return <GalleryContent node={node} set={set} />;
+    case 'divider':
+      return (
+        <Group title="Divisor">
+          <Row label="Estilo">
+            <Select value={node.props.variant} onChange={(variant) => set({ variant: variant ?? 'line' })} options={[{ value: 'line', label: 'Linha' }, { value: 'double', label: 'Dupla' }, { value: 'dots', label: 'Pontos' }, { value: 'ornament', label: 'Ornamento' }]} />
+          </Row>
+          {node.props.variant === 'ornament' && <Row label="Símbolo"><TextField value={node.props.ornament ?? '❦'} onChange={(ornament) => set({ ornament })} /></Row>}
+        </Group>
+      );
+    case 'shape':
+      return (
+        <Group title="Forma">
+          <Row label="Tipo">
+            <Select value={node.props.shape} onChange={(shape) => set({ shape: shape ?? 'rect' })} options={[{ value: 'rect', label: 'Retângulo' }, { value: 'ellipse', label: 'Elipse' }, { value: 'arch', label: 'Arco' }, { value: 'line', label: 'Linha' }]} />
+          </Row>
+        </Group>
+      );
+    case 'section':
+      return (
+        <Group title="Secção">
+          <Row label="Conteúdo">
+            <Segmented value={node.props.contentWidth} onChange={(contentWidth) => set({ contentWidth })} options={[{ value: 'boxed', label: 'Centrado' }, { value: 'full', label: 'Largura total' }]} />
+          </Row>
+          <Row label="Âncora"><TextField value={node.props.anchor ?? ''} onChange={(anchor) => set({ anchor: anchor.replace(/[^\w-]/g, '') || undefined })} placeholder="ex.: programa" /></Row>
+          <div className="ed-hint">Use a âncora para criar botões que levam a esta secção.</div>
+        </Group>
+      );
+    case 'container':
+      return (
+        <Group title="Contentor">
+          <ActionField value={node.props.action} onChange={(action) => set({ action })} />
+        </Group>
+      );
+    default:
+      return <div className="ed-empty">Sem opções de conteúdo.</div>;
+  }
+}
+
+type Setter = (patch: Record<string, unknown>) => void;
+
+function TextContent({ node, set }: { node: NodeOf<'text'>; set: Setter }) {
+  const store = useEditorStore();
+  return (
+    <>
+      <Group title="Texto">
+        <Row label="Tipo">
+          <Select value={node.props.tag} onChange={(tag) => set({ tag: tag ?? 'p' })} options={[{ value: 'h1', label: 'Título principal' }, { value: 'h2', label: 'Título' }, { value: 'h3', label: 'Subtítulo' }, { value: 'p', label: 'Parágrafo' }, { value: 'div', label: 'Bloco' }]} />
+        </Row>
+        <button className="ed-btn block" onClick={() => store.getState().setEditingText(node.id)}>Editar texto</button>
+        <div className="ed-hint">Dica: faça duplo clique no texto para o editar diretamente na tela.</div>
+      </Group>
+      <Group title="Dados dinâmicos" defaultOpen={false}>
+        <div className="ed-hint" style={{ marginTop: 0 }}>Mudam para cada convidado. Ao editar o texto, use o botão {'{ }'} da barra.</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {VARIABLES.map((v) => (
+            <button key={v.key} className="ed-chip" title={`Inserir no fim: {{${v.key}}}`} onClick={() => set({ html: `${node.props.html} {{${v.key}}}` })}>{v.label}</button>
+          ))}
+        </div>
+      </Group>
+    </>
+  );
+}
+
+function ImageContent({ node, set }: { node: NodeOf<'image'>; set: Setter }) {
+  const pick = usePickImage();
+  return (
+    <Group title="Imagem">
+      <button className="ed-thumb" style={{ backgroundImage: node.props.src ? `url("${node.props.src}")` : undefined, cursor: 'pointer', marginBottom: 10 }} onClick={() => pick((src) => set({ src }))}>
+        {!node.props.src && <span style={{ color: 'var(--ed-text-3)' }}>Escolher imagem</span>}
+      </button>
+      <Row label="Descrição"><TextField value={node.props.alt} onChange={(alt) => set({ alt })} placeholder="Para leitores de ecrã" /></Row>
+      <Row label="Máscara">
+        <Select value={node.props.mask} onChange={(mask) => set({ mask: mask ?? 'none' })} options={[{ value: 'none', label: 'Nenhuma' }, { value: 'rounded', label: 'Cantos redondos' }, { value: 'circle', label: 'Círculo' }, { value: 'oval', label: 'Oval' }, { value: 'arch', label: 'Arco' }, { value: 'heart', label: 'Coração' }]} />
+      </Row>
+      <ActionField value={node.props.action} onChange={(action) => set({ action })} />
+    </Group>
+  );
+}
+
+function DecorationContent({ node, set }: { node: NodeOf<'decoration'>; set: Setter }) {
+  const colors = useMemo(() => (node.props.svg ? svgColors(node.props.svg) : []), [node.props.svg]);
+  const map = node.props.colors ?? {};
+  const store = useEditorStore();
+  return (
+    <Group title="Decoração">
+      {colors.length > 0 ? (
+        <>
+          <div className="ed-hint" style={{ marginTop: 0 }}>Cores da decoração</div>
+          {colors.map((c) => (
+            <Row key={c} label={<span style={{ width: 16, height: 16, borderRadius: 4, background: c, display: 'inline-block', border: '1px solid rgba(0,0,0,.12)' }} />}>
+              <ColorField value={map[c]} onChange={(v) => set({ colors: { ...map, [c]: v } })} />
+            </Row>
+          ))}
+        </>
+      ) : (
+        <div className="ed-hint" style={{ marginTop: 0 }}>Imagem decorativa. Ajuste a opacidade e a mistura no separador Estilo.</div>
+      )}
+      <button className="ed-btn block" style={{ marginTop: 8 }} onClick={() => store.getState().setAddTab('decorations')}>Ver mais decorações</button>
+    </Group>
+  );
+}
+
+function CountdownContent({ node, set }: { node: NodeOf<'countdown'>; set: Setter }) {
+  const p = node.props;
+  const unitLabels = { days: 'Dias', hours: 'Horas', minutes: 'Minutos', seconds: 'Segundos' } as const;
+  return (
+    <>
+      <Group title="Contagem">
+        <Row label="Até">
+          <Segmented value={p.target === 'evento' ? 'evento' : 'custom'} onChange={(v) => set({ target: v === 'evento' ? 'evento' : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16) })} options={[{ value: 'evento', label: 'Data do evento' }, { value: 'custom', label: 'Outra' }]} />
+        </Row>
+        {p.target !== 'evento' && (
+          <Row label="Data"><input className="ed-input" type="datetime-local" value={p.target.slice(0, 16)} onChange={(e) => set({ target: e.target.value })} /></Row>
+        )}
+        <Row label="Estilo">
+          <Select value={p.variant} onChange={(variant) => set({ variant: variant ?? 'boxes' })} options={[{ value: 'boxes', label: 'Caixas' }, { value: 'minimal', label: 'Simples' }, { value: 'circles', label: 'Círculos' }]} />
+        </Row>
+        <Row label="Ao terminar"><TextField value={p.finishedText} onChange={(finishedText) => set({ finishedText })} /></Row>
+      </Group>
+      <Group title="Unidades" defaultOpen={false}>
+        {(Object.keys(unitLabels) as (keyof typeof unitLabels)[]).map((k) => (
+          <Row key={k} label={unitLabels[k]}>
+            <Toggle value={p.show[k]} onChange={(v) => set({ show: { ...p.show, [k]: v } })} />
+            <TextField value={p.labels[k]} onChange={(v) => set({ labels: { ...p.labels, [k]: v } })} />
+          </Row>
+        ))}
+      </Group>
+    </>
+  );
+}
+
+function GalleryContent({ node, set }: { node: NodeOf<'gallery'>; set: Setter }) {
+  const pick = usePickImage();
+  const p = node.props;
+  return (
+    <Group title="Galeria">
+      <Row label="Fotos">
+        <Segmented value={p.source} onChange={(source) => set({ source })} options={[{ value: 'evento', label: 'Do evento' }, { value: 'custom', label: 'Escolher' }]} />
+      </Row>
+      {p.source === 'custom' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
+          {p.images.map((img, i) => (
+            <div key={`${img.src}-${i}`} style={{ position: 'relative', aspectRatio: '1', borderRadius: 6, background: `#eee url("${img.src}") center / cover` }}>
+              <button className="ed-icon-btn sm" style={{ position: 'absolute', top: 2, right: 2, background: 'rgba(255,255,255,.9)' }} onClick={() => set({ images: p.images.filter((_, j) => j !== i) })} aria-label="Remover"><LuTrash2 size={13} /></button>
+            </div>
+          ))}
+          <button className="ed-upload" style={{ aspectRatio: '1', padding: 0, display: 'grid', placeItems: 'center' }} onClick={() => pick((src) => set({ images: [...p.images, { src, alt: '' }] }))} aria-label="Adicionar foto"><LuPlus size={18} /></button>
+        </div>
+      )}
+      <Row label="Disposição">
+        <Select value={p.layout} onChange={(layout) => set({ layout: layout ?? 'grid' })} options={[{ value: 'grid', label: 'Grelha' }, { value: 'masonry', label: 'Mosaico' }, { value: 'carousel', label: 'Carrossel' }]} />
+      </Row>
+      {p.layout !== 'carousel' && <Row label="Colunas"><NumberField value={p.columns} min={1} max={6} onChange={(columns) => set({ columns: columns ?? 3 })} /></Row>}
+    </Group>
+  );
+}
+
+export function useSelectedNode(): Node | undefined {
+  return useEditor((s) => (s.selection.length === 1 ? s.doc.nodes[s.selection[0]] : undefined));
+}

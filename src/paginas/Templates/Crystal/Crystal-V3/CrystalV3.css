@@ -1,0 +1,333 @@
+@import url('https://fonts.googleapis.com/css2?family=Parisienne&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Philosopher:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Alata&display=swap');
+
+.initialStateCrystalV3{
+    height: 100vh;
+}
+
+.initialStateCrystalV3>section{
+    width:80%;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    text-align: center;
+    border: 4px solid #5d6546e8 ;
+    padding: 70px 20px;
+    border-radius: 120px;
+}
+
+.tituloInitialStateV3{
+    text-align: center;
+    font-family: "Montserrat", Sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: #5d6546e8;
+    margin-bottom: 90px;
+
+}
+#noivosNameInitialStateV3{
+    font-family: "Parisienne", cursive;
+     color: #5d6546e8;
+     font-weight: 500;
+     font-size: 45px;
+     line-height: 50px;
+     margin-bottom: 20px;
+     text-align: center;
+
+}
+
+.dataEventoInitialStateV3{
+    color: #5d6546e8;
+        text-align: center;
+    font-family: "Philosopher", Sans-serif;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    
+}
+.dataEventoInitialStateV3>span{
+  position: relative;
+  top: -5px;   
+  margin: 0 7px;
+  display: inline-block;
+  font-size: 29px;
+  font-weight: 800;
+}
+.initialStateCrystalV3>section>button{
+    background-color: #5d6546e8;
+    color: white;
+    border: none;
+    display: block;
+    padding: 12px 25px;
+    border-radius: 40px;
+    box-shadow: 0px 0px 10px #5d6546e8 ;
+    text-transform: uppercase;
+    margin: auto;
+    margin-top: 50px;
+    font-family: "Josefin Sans", Sans-serif;
+    font-size: 17px;
+}
+
+.IntrocontentCrystalPart2V3{
+    border: 2px solid #5d6546e8;
+    height: 90vh;
+    border-bottom-left-radius: 120px;
+    border-bottom-right-radius: 120px;
+}
+
+.IntrocontentCrystalPart2V3>section{
+    text-align: center;
+}
+.IntrocontentCrystalPart2V3>section>img{
+    width: 40px;
+    margin-bottom: 30px;
+}
+.lineCrystalV3{
+    background-color: black;
+    width:240px;
+    height: 1px;
+    margin: auto;
+    margin-bottom: 30px;
+}
+
+.IntrocontentCrystalPart2V3Welcome{
+    color: #5d6546e8;
+       font-family: "Josefin Sans", Sans-serif;
+       font-size: 18px;
+       font-weight: 700;
+}
+.IntrocontentCrystalPart2V3>section>span{
+   
+    display: block;
+    margin-top: 40px;
+    margin-bottom: 40px;
+        text-align: center;
+    font-family: "Cinzel", serif;
+    font-size: 20px;
+    font-weight: normal;
+    text-align: center;
+    color: #5d6546e8;
+    text-transform:uppercase ;
+  
+
+}
+
+.IntrocontentCrystalPart2V3>section>.scroll-indicator>.mouse{
+    border: 1px solid #5d6546e8;
+}
+.IntrocontentCrystalPart2V3>section>.scroll-indicator>.mouse>.wheel{
+    background-color: #5d6546e8;
+}
+.IntrocontentCrystalPart2V3>section>.scroll-indicator>.arrow,.IntrocontentCrystalPart2V3>section>.scroll-indicator>.arrow::before,.IntrocontentCrystalPart2V3>section>.scroll-indicator>.arrow:after{
+    border-right: 2px solid var(--primary-color);
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.versiculosPartCrystalV3{
+    width: 80%;
+    margin: 90px auto;
+   text-align: center;
+   box-shadow: 0px 0px 10px #27272789;
+   padding: 80px 20px;
+   border-radius: 30px;
+    
+}
+.versiculosPartCrystalV3>img{
+    display: block;
+    width: 130px;
+    margin: auto;
+}
+
+.versiculosPartCrystalV3>h2{
+    margin-top: 40px;
+    margin-bottom: 40px;
+    color: #5d6546e8;
+    font-family: "Great Vibes", cursive;
+    font-size: 40px;
+    font-weight: 400;
+    
+}
+
+.versiculosPartCrystalV3>p{
+    text-align: center;
+    font-family: "Montserrat", Sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    color: #5d6546e8;
+    line-height: 25px;
+}
+
+
+.osNoivosSectionCrystalV3{
+    border-top-left-radius:120px ;
+    border-top-right-radius: 120px;
+    padding:90px 30px;
+    border-top: 3px solid #5d6546e8;
+    position: relative;
+
+
+}
+
+.osNoivosSectionCrystalV3>h2{
+     font-family: "Great Vibes", cursive;
+  font-weight: 400;
+  text-align: center;
+  font-size: 45px;
+  color: #5d6546e8;
+  margin-bottom: 40px;
+
+}
+
+
+.protagonista-sectionCrystalV3{
+color: #5d6546e8;
+}
+.protagonista-sectionCrystalV3>h2{
+    font-family: "Alata", Sans-serif;
+   text-align: center;
+     font-weight: 500;
+  font-size: 44px;
+}
+.protagonista-sectionCrystalV3>h3{
+    font-family: "Alata", Sans-serif;
+   text-align: center;
+     font-weight: 400;
+  font-size: 24px;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+.protagonista-sectionCrystalV3>p,.protagonista-sectionCrystalV3>p>span{
+  
+     text-align: center;
+     font-size: 18px;
+     width: 150px;
+     margin: auto;
+     line-height: 29px;
+     font-weight: 400;
+     
+}
+.separador-noivosCrystalV3{
+    padding: 50px;
+    text-align: center;
+    font-size: 35px;
+}
+
+.separador-noivosCrystalV3>span{
+     font-size: 35px;
+ color: #5d6546e8;
+     
+}
+
+#programa-cardCrystalV3::before{
+    display: none;
+}
+
+.programas-CrystalV3{
+    padding: 90px 20px;
+}
+.programas-CrystalV3>section{
+    background-color: white;
+    border-radius: 120px;
+     padding: 90px 20px;
+}
+
+.programas-CrystalV3>section>p{
+     text-align: center;
+    font-family: "Montserrat", Sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+   
+    line-height: 25px;
+    margin-bottom: 100px;
+}
+
+#dividerProgramaCrystalV3::before{
+    background-color: var(--primary-color);
+}
+
+.rsvpCrystalV3{
+    margin-bottom: 90px;
+}
+
+.rsvpCrystalV3>h2{
+     font-family: "Great Vibes", cursive;
+     font-size: 40px;
+     padding-top: 40px;
+     font-weight: 400;
+     margin-bottom: 40px;
+}
+.rsvpCrystalV3>p{
+     font-family: "Josefin Sans", Sans-serif;
+}
+
+.felicitacoesCrystalV3>h2{
+    font-family: "Great Vibes", cursive;
+     font-size: 45px;
+     font-weight: 400;
+     padding-top: 20px;
+     text-align: center;
+}
+.felicitacoesCrystalV3>div>form>div>input,.felicitacoesCrystalV3>div>form>div>textarea{
+    border: 1px solid rgb(154, 154, 154) !important;
+}
+
+.countdownPartCrystalV3{
+    width: 90%;
+    margin: 80px auto;
+    box-shadow: 5px 10px 20px rgb(190, 190, 190);
+    border-radius: 20px;
+    padding: 80px 20px;
+}
+.countdownPartCrystalV3>h2{
+    font-family: "Great Vibes", cursive;
+     font-size: 45px;
+     font-weight: 400;
+     text-align: center;
+     margin-bottom: 20px;
+}
+
+.countdownPartCrystalV3>p{
+     text-align: center;
+    font-family: "Montserrat", Sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+   
+    line-height: 25px;
+    margin-bottom: 50px;
+}
+
+.countdownPartCrystalV3>.countdown-divBonito{
+    display: flex;
+
+    width: 90%;
+    gap: 3px;
+    border: none !important;
+    margin: auto;
+}
+
+.countdownPartCrystalV3>.countdown-divBonito>.countdown-boxBonito{
+ 
+    border-radius: 15px;
+    padding: 5px;
+    width: 100%;
+    height: 90px;
+   
+
+   
+}
+.countdownPartCrystalV3>.countdown-divBonito>.countdown-boxBonito>.countdown-numberBonito{
+    font-size: 27px;
+      font-family: "Josefin Sans", Sans-serif;
+}
+
+.countdownPartCrystalV3>.countdown-divBonito>.countdown-boxBonito>.countdown-labelBonito{
+
+    font-size: 14px;
+      font-family: "Josefin Sans", Sans-serif;
+      margin-top: 4px;
+    
+}

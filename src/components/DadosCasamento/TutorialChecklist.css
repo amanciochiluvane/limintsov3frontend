@@ -1,0 +1,199 @@
+:root {
+  --primary: #E9BE5D;
+  --primary-dark: #d4a73d;
+  --dark: #333;
+  --light: #fff;
+  --success: #4CAF50;
+  --tutorial-highlight: rgba(233, 190, 93, 0.3);
+  --tutorial-text-bg: #f8f9fa;
+  --overlay-bg: rgba(0, 0, 0, 0.7);
+}
+
+/* Page overlay for tutorial mode */
+.tutorial-active .dadosEvento::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--overlay-bg);
+  z-index: 5;
+  animation: fadeInOverlay 0.5s ease-out forwards;
+}
+
+/* Ensure checklist section and tutorial message are above the overlay */
+.tutorial-active .checklist-section,
+.tutorial-active .tutorial-message {
+  position: relative;
+  z-index: 10;
+}
+
+/* Tutorial container for checklist section */
+.tutorial-active .checklist-section {
+  animation: tutorialFadeIn 0.5s ease-out forwards;
+  border: 2px solid var(--primary);
+  background: linear-gradient(135deg, var(--light), var(--tutorial-text-bg));
+  box-shadow: 0 0 20px var(--tutorial-highlight);
+}
+
+/* Spotlight effect on the checklist section */
+.tutorial-active .checklist-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(
+    circle at center,
+    rgba(233, 190, 93, 0.4) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  animation: spotlightPulse 2s ease-in-out infinite;
+}
+
+/* Tutorial message bubble */
+.tutorial-message {
+  position: absolute; /* Changed to absolute to follow scroll */
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--tutorial-text-bg);
+  border: 2px solid var(--primary);
+  border-radius: 12px;
+  padding: 15px 25px;
+  max-width: 80%;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+  color: var(--dark);
+  font-family: 'Montserrat', sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  animation: floatMessage 0.5s ease-out forwards, bobble 2s ease-in-out infinite;
+  z-index: 1267879809; /* High z-index to stay above all elements */
+}
+
+/* Arrow for message bubble */
+.tutorial-message::after {
+  content: '';
+  position: absolute;
+  bottom: -300px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 10px solid var(--primary);
+}
+
+/* Sequential highlight animation for checklist items */
+.tutorial-active .checklist-item {
+  animation: highlightItem 1s ease-in-out forwards;
+  animation-delay: calc(0.5s * var(--item-index));
+  z-index: 10; /* Ensure checklist items are above overlay */
+}
+
+/* Highlight effect for each checklist item */
+@keyframes highlightItem {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    border-left: 4px solid transparent;
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 5px 15px var(--tutorial-highlight);
+    border-left: 4px solid var(--primary);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    border-left: 4px solid var(--primary);
+  }
+}
+
+/* Fade-in animation for checklist section */
+@keyframes tutorialFadeIn {
+  from {
+    opacity: 0.7;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Fade-in animation for overlay */
+@keyframes fadeInOverlay {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Spotlight pulse animation */
+@keyframes spotlightPulse {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Bobble effect for the message bubble */
+@keyframes bobble {
+  0%, 100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -5px);
+  }
+}
+
+/* Float-in animation for the message bubble */
+@keyframes floatMessage {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 20px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .tutorial-message {
+    font-size: 0.9rem;
+    padding: 12px 20px;
+    max-width: 90%;
+  }
+
+  .tutorial-message::after {
+    border-top-width: 8px;
+    bottom: -8px;
+  }
+
+  .tutorial-active .checklist-section {
+    border-width: 1px;
+  }
+}
+
+@media (max-width: 480px) {
+  .tutorial-message {
+    font-size: 0.8rem;
+    padding: 10px 15px;
+  }
+
+  .tutorial-active .checklist-section {
+    border-width: 1px;
+  }
+}

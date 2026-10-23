@@ -1,0 +1,61 @@
+.floating-buttons {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 1000;
+}
+
+.floating-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  border: none;
+}
+
+.floating-button svg {
+  font-size: 16px;
+}
+
+.floating-button:disabled {
+  background-color: #ccc !important;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.convidadoDeleteSelected {
+  background-color: #e74c3c;
+}
+
+.convidadoDeleteSelected:hover:not(:disabled) {
+  background-color: #c0392b;
+}
+
+.convidadoSendSelected {
+  background-color: #16a34a;
+}
+
+.convidadoSendSelected:hover:not(:disabled) {
+  background-color: #27ae60;
+}
+.convidadoDeselectAll{
+  background-color: rgb(39, 197, 255);
+}
+
+.convidadoDownloadSelectedPDFs {
+  background-color: #333;
+}
+
+.convidadoDownloadSelectedPDFs:hover:not(:disabled) {
+  background-color: black;
+}

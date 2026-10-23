@@ -1,0 +1,96 @@
+.swc-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+  padding: 16px;
+}
+
+.swc-modal {
+  background: #fff;
+  border-radius: 16px;
+  padding: 28px 24px 22px;
+  max-width: 380px;
+  width: 100%;
+  position: relative;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+}
+
+.swc-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: transparent;
+  border: none;
+  color: #999;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.swc-close:hover { background: #f0f0f0; color: #333; }
+.swc-close:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.swc-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #d1fae5;
+  color: #25D366;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+}
+
+.swc-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #222;
+  margin-bottom: 8px;
+}
+
+.swc-message {
+  font-size: 13.5px;
+  color: #777;
+  line-height: 1.5;
+  margin-bottom: 22px;
+}
+
+.swc-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.swc-btn {
+  flex: 1;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: filter 0.15s, background 0.15s;
+}
+
+.swc-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.swc-btn-cancel {
+  background: #f3f3f3;
+  color: #555;
+}
+.swc-btn-cancel:hover { background: #e8e8e8; }
+
+.swc-btn-confirm {
+  background: #25D366;
+  color: #fff;
+}
+.swc-btn-confirm:hover { filter: brightness(0.95); }

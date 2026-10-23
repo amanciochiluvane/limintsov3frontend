@@ -1,0 +1,397 @@
+/* =============================================
+   CoresPainel.css
+   Scoped with -CP suffix
+   ============================================= */
+
+.cores-painel-CP {
+  background: #ffffff;
+  border: 1px solid #e8dcc8;
+  border-radius: 16px;
+  padding: 18px 16px 16px;
+  margin-bottom: 14px;
+  animation: cpSlideDown 0.22s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@keyframes cpSlideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Section label ── */
+.cp-section-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #8a7055;
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+
+/* ── Palettes grid ── */
+.cp-palettes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 600px) {
+  .cp-palettes-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ── Mine item wrapper (needed for edit expansion) ── */
+.cp-mine-item {
+  position: relative;
+}
+
+.cp-mine-item--editing {
+  grid-column: 1 / -1; /* span full row when editing */
+}
+
+.cp-palette-card {
+  position: relative;
+  width: 100%;
+  border: 1.5px solid #e0d0b8;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  background: #fff;
+  padding: 0;
+  text-align: left;
+  transition: border-color 0.15s, transform 0.12s, box-shadow 0.15s;
+  outline: none;
+}
+
+.cp-palette-card:hover {
+  border-color: #a8895f;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 14px rgba(90, 58, 16, 0.1);
+}
+
+.cp-palette-card--selected {
+  border-color: #000;
+  border-width: 2px;
+}
+
+.cp-swatches {
+  display: flex;
+  height: 36px;
+}
+
+.cp-swatch {
+  flex: 1;
+  display: block;
+}
+
+.cp-selected-tick {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #000;
+  color: #f0e4c8;
+  font-size: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+
+
+.cp-palette-card:hover .cp-edit-mine-btn {
+  opacity: 1;
+}
+
+/* ── Inline edit ── */
+.cp-inline-edit {
+  border: 1.5px solid #a8895f;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fdf9f4;
+  animation: cpSlideDown 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.cp-inline-edit-swatches {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.cp-inline-edit-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cp-inline-edit-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.cp-edit-save-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  background: #000;
+  color: #fff;
+  border: none;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cp-edit-save-btn:hover {
+  background: #3d2e16;
+}
+
+.cp-edit-save-btn--saved {
+  background: #2e6a12;
+}
+
+.cp-edit-save-btn--saved:hover {
+  background: #3a8018;
+}
+
+.cp-edit-cancel-btn {
+  padding: 6px 12px;
+  background: transparent;
+  color: #8a7055;
+  border: 1px solid #d0b898;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.cp-edit-cancel-btn:hover {
+  border-color: #8a7055;
+  color: #5a4030;
+}
+
+/* ── Divider ── */
+.cp-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.cp-divider::before,
+.cp-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e8dcc8;
+}
+
+.cp-divider-label {
+  font-size: 11px;
+  color: #b0986c;
+  white-space: nowrap;
+}
+
+/* ── Create palette button (collapsed state) ── */
+.cp-create-palette-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  background: transparent;
+  color: #5a4030;
+  border: 1.5px dashed #c9b99a;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s, transform 0.12s;
+  width: 100%;
+  justify-content: center;
+}
+
+.cp-create-palette-btn:hover {
+  border-color: #8a7055;
+  color: #3d2010;
+  background: #fdf9f4;
+  transform: translateY(-1px);
+}
+
+/* ── Custom palette (expanded state) ── */
+.cp-custom-area {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cp-custom-area--open {
+  animation: cpSlideDown 0.2s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.cp-custom-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.cp-color-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+
+.cp-color-preview {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid rgba(0,0,0,0.08);
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.cp-color-preview:hover {
+  transform: scale(1.08);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+}
+
+.cp-color-input {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  opacity: 0;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+}
+
+.cp-color-hex {
+  font-size: 8.5px;
+  color: #8a7055;
+  letter-spacing: 0.02em;
+}
+
+/* ── Custom preview bar + use button ── */
+.cp-custom-preview-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.cp-custom-preview-bar {
+  flex: 1;
+  height: 26px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  border: 1px solid rgba(0,0,0,0.06);
+}
+
+.cp-use-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: #000;
+  color: #ffffff;
+  border: none;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, transform 0.12s;
+}
+
+.cp-use-btn:hover {
+  background: #3d2e16;
+  transform: translateY(-1px);
+}
+
+.cp-use-btn:active {
+  transform: translateY(0);
+}
+
+.cp-use-btn--saved {
+  background: #2e6a12;
+}
+
+.cp-use-btn--saved:hover {
+  background: #3a8018;
+}
+
+/* ── As minhas paletas ── */
+.cp-mine-empty {
+  font-size: 12px;
+  color: #b0986c;
+  font-style: italic;
+  padding: 4px 0 8px;
+}
+/* ── Edit button on mine cards ── */
+.cp-edit-mine-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.08);
+  color: #5a4030;
+  border: none;
+  font-size: 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.cp-edit-mine-btn:hover {
+  background: #3d2e16;
+  color: #fff;
+}
+
+.cp-delete-mine-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.08);
+  color: #5a4030;
+  border: none;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.cp-delete-mine-btn:hover {
+  background: #c0392b;
+  color: #fff;
+}
+
+.actionsPaleta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0 2px 4px;
+  flex-direction: row;
+}

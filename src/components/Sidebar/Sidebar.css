@@ -1,0 +1,610 @@
+/* Sidebar.css - Versão Premium Mobile First */
+:root {
+  --gold-primary: #E9BE5D;
+  --gold-secondary: #D4A734;
+  --gold-light: #F5D887;
+  --gold-dark: #B78D28;
+  --danger: #D32F2F;
+  --danger-dark: #B71C1C;
+  --white: #FFFFFF;
+  --white-10: rgba(255, 255, 255, 0.1);
+  --white-20: rgba(255, 255, 255, 0.2);
+  --white-50: rgba(255, 255, 255, 0.5);
+  --white-70: rgba(255, 255, 255, 0.7);
+  --black-10: rgba(0, 0, 0, 0.1);
+  --black-20: rgba(0, 0, 0, 0.2);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-back: cubic-bezier(0.68, -0.6, 0.32, 1.6);
+}
+
+.sidebar {
+  width: 80%;
+  background: 
+    linear-gradient(155deg, 
+      rgba(255,215,0,0.15) 0%, 
+      rgba(218,165,32,0.25) 50%, 
+      rgba(184,134,11,0.4) 100%),
+    radial-gradient(circle at 70% 20%, 
+      var(--gold-primary) 0%,  
+      var(--gold-dark) 120%);
+  color: var(--white);
+  padding: 2rem 1.5rem;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  box-shadow: 
+    16px 0 40px var(--black-20),
+    inset -1px 0 0 rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  transform: translateX(-105%);
+  transition: transform 0.8s var(--ease-out-quint);
+  will-change: transform;
+  scrollbar-width: thin;
+  scrollbar-color: var(--white-20) transparent;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  
+  /* Efeito de brilho sutil */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: linear-gradient(to bottom, 
+      rgba(255, 255, 255, 0.2) 0%, 
+      rgba(255, 255, 255, 0) 100%);
+    pointer-events: none;
+  }
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background-color: var(--white-20);
+  border-radius: 10px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar.open {
+  transform: translateX(0);
+}
+
+/* Seção de Perfil - Design Premium */
+.sidebar-profile {
+  text-align: center;
+  padding-bottom: 0.0rem;
+  position: relative;
+  z-index: 1;
+  animation: profileEntrance 1s var(--ease-out-quint) both;
+}
+
+@keyframes profileEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.profile-photo-container {
+  position: relative;
+  width: 90px !important;
+  height: 90px !important;
+  margin: 0 auto 1.25rem;
+  cursor: pointer;
+  border-radius: 50%;
+  box-shadow: 
+    0 15px 35px var(--black-20),
+    0 5px 15px var(--black-10),
+    inset 0 0 0 1px var(--white-50);
+  transition: all 0.6s var(--ease-out-quint);
+  background: linear-gradient(135deg, var(--white) 0%, #f5f5f5 100%);
+  overflow: hidden;
+  border: 3px solid var(--white-70);
+}
+
+.profile-photo-container:hover {
+  transform: scale(1.05) rotate(2deg);
+  box-shadow: 
+    0 20px 40px var(--black-20),
+    0 10px 20px var(--black-10),
+    inset 0 0 0 1px var(--white);
+}
+
+.profile-photo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  transition: all 0.5s ease;
+  filter: grayscale(10%) contrast(110%) brightness(1.05);
+}
+
+.initials-circle {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--white) 0%, #f5f5f5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold-dark);
+  font-size: 2.5rem;
+  font-weight: 700;
+  border: 3px solid var(--white);
+  text-shadow: 0 2px 4px var(--black-10);
+  transition: all 0.5s ease;
+}
+
+.camera-icon {
+  position: absolute;
+  padding: 5px;
+  bottom: 8px;
+  right: 5px;
+  background: var(--gold-primary);
+  color: var(--white);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid var(--white);
+  font-size: 14px;
+  transition: all 0.4s var(--ease-in-out-back);
+  box-shadow: 0 4px 8px var(--black-10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 212;
+}
+
+.camera-icon:hover {
+  background: var(--gold-dark);
+  transform: scale(1.2) rotate(15deg);
+}
+
+.spinnerFotoDePerfil {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 50%;
+  z-index: 213;
+}
+
+.spinnerFotoDePerfil .spinnerfoto {
+  width: 40px;
+  height: 40px;
+  border: 4px solid var(--white-50);
+  border-top: 4px solid var(--gold-primary);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Informações do perfil */
+.profile-info {
+  margin-top: 1rem;
+}
+
+.profile-name {
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  color: var(--white);
+  text-shadow: 0 1px 3px var(--black-20);
+}
+
+.profile-email {
+  font-size: 0.9rem;
+  color: var(--white-70);
+  margin-bottom: 0.5rem;
+  font-weight: 300;
+}
+
+.profile-status {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  background: var(--white-20);
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--white);
+  border: 1px solid var(--white-10);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.2); }
+  70% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+
+/* Seção de Countdown - Estilo Premium */
+.sidebar-countdown {
+  text-align: center;
+  margin-bottom: 0.5rem;
+  padding-bottom: 1.5rem;
+  position: relative;
+  animation: fadeInUp 0.8s var(--ease-out-quint) 0.2s both;
+}
+
+.sidebar-countdown > h3 {
+  margin-bottom: 15px;
+  text-align: left;
+  font-size: 1.05rem;
+}
+
+.countdown-title {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 1rem;
+  color: var(--white-70);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.countdown-timer {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.countdown-timer div {
+  text-align: center;
+  background: var(--white-10);
+  padding: 0.35rem 0.5rem;
+  border-radius: 12px;
+  min-width: 40px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 
+    0 4px 12px var(--black-10),
+    inset 0 0 0 1px var(--white-20);
+  transition: all 0.4s var(--ease-out-quint);
+  position: relative;
+  overflow: hidden;
+}
+
+.countdown-timer div::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, var(--white-10) 0%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.countdown-timer div:hover {
+  transform: translateY(-5px);
+  background: var(--white-20);
+  box-shadow: 
+    0 8px 20px var(--black-20),
+    inset 0 0 0 1px var(--white-50);
+}
+
+.countdown-timer div:hover::before {
+  opacity: 1;
+}
+
+.countdown-timer span {
+  display: block;
+  font-size: 1.55rem;
+  font-weight: 700;
+  margin-bottom: 0.00rem;
+  background: linear-gradient(to bottom, var(--white), #f5f5f5);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 2px 4px var(--black-10);
+}
+
+.countdown-timer small {
+  font-size: 0.55rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--white-70);
+  font-weight: 500;
+}
+
+/* Menu de Navegação - Design Moderno */
+.sidebar-menu {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-menu ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  animation: fadeInUp 0.8s var(--ease-out-quint) 0.4s both;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  width: calc(100% - 2.5rem);
+  padding: 0.75rem 1.25rem;
+  font-size: 1rem;
+  color: var(--white);
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.5s var(--ease-out-quint);
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  margin-bottom: 0.5rem;
+  gap: 10px;
+}
+
+.menu-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--white-20), transparent);
+  transition: all 0.6s ease;
+}
+
+.menu-item:hover {
+  background: var(--white-20);
+  transform: translateX(8px);
+  box-shadow: 
+    0 5px 15px var(--black-10),
+    inset 0 0 0 1px var(--white-20);
+}
+
+.menu-item:hover::before {
+  left: 100%;
+}
+
+.menu-item.active {
+  background: var(--white);
+  color: var(--gold-dark);
+  font-weight: 600;
+  box-shadow: 
+    0 8px 20px var(--black-20),
+    inset 0 0 0 1px var(--white);
+}
+
+.menu-item.active .menu-icon {
+  color: var(--gold-dark);
+}
+
+.menu-item .badge {
+  margin-left: auto;
+  background: var(--gold-light);
+  color: var(--gold-dark);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.25rem 0.5rem;
+  border-radius: 10px;
+}
+
+/* Botão de Logout - Destaque */
+.menu-item.logout {
+  background: black;
+  margin-top: auto;
+  position: relative;
+  overflow: hidden;
+  border: none;
+  box-shadow: 0 5px 15px rgba(183, 28, 28, 0.3);
+}
+
+.menu-item.logout::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    to bottom right,
+    transparent 45%,
+    var(--white-20) 50%,
+    transparent 55%
+  );
+  transform: rotate(30deg);
+  animation: shine 3s infinite;
+}
+
+@keyframes shine {
+  0% { transform: translateX(-100%) rotate(30deg); }
+  100% { transform: translateX(100%) rotate(30deg); }
+}
+
+.menu-item.logout:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(183, 28, 28, 0.4);
+}
+
+/* Botão Fechar - Estilo Elegante */
+.sidebar-close {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  font-size: 1.5rem;
+  background: var(--white-20);
+  border: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  color: var(--white);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.5s var(--ease-in-out-back);
+  box-shadow: 0 4px 10px var(--black-10);
+  z-index: 2;
+}
+
+.sidebar-close:hover {
+  background: var(--white);
+  color: var(--gold-primary);
+  transform: rotate(90deg) scale(1.1);
+}
+
+/* Ícone do Menu - Flutuante */
+.menu-icon {
+  color: var(--gold-dark);
+  background: var(--white);
+  border-radius: 50%;
+  border: none;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 
+    0 5px 20px var(--black-20),
+    0 3px 10px var(--black-10);
+  z-index: 999;
+  transition: all 0.5s var(--ease-in-out-back);
+}
+
+.menu-icon:hover {
+  transform: scale(1.1) rotate(90deg);
+  box-shadow: 
+    0 8px 25px var(--black-20),
+    0 5px 15px var(--black-10);
+  background: var(--gold-primary);
+  color: var(--white);
+}
+
+/* Overlay - Efeito de Vidro */
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 900;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+
+.overlay.active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+/* Animações */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sidebar-profile {
+  display: flex;
+  gap: 15px;
+  width: max-content;
+}
+
+.TextProfile {
+  text-align: left;
+  margin-top: 20px;
+}
+
+.profile-protagonistas {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+/* Responsividade Mobile First */
+@media (min-width: 480px) {
+  .sidebar {
+     width: 80%;
+    padding: 2.5rem 1.75rem;
+  }
+  
+  .profile-photo-container {
+    width: 110px;
+    height: 110px;
+  }
+}
+
+@media (min-width: 768px) {
+  .sidebar {
+    width: 360px;
+    padding: 3rem 2rem;
+  }
+  
+  .profile-photo-container {
+    width: 120px;
+    height: 120px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sidebar {
+    transform: translateX(0);
+  }
+  
+  .sidebar-close {
+    display: none;
+  }
+  
+  .overlay {
+    display: none;
+  }
+}
+
+/* Efeito de onda ao clicar nos itens */
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--white-20);
+  transform: scale(0);
+  animation: ripple 0.6s linear;
+  pointer-events: none;
+}
+
+@keyframes ripple {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}

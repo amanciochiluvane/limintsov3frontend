@@ -1,0 +1,298 @@
+
+.mockup-wrapper-NewMockupInvite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  background: #f9f5ef;
+  border-radius: 10px;
+  padding: 36px 32px 24px;
+  position: relative;
+  overflow: hidden;
+  min-height: 580px;
+  justify-content: center;
+}
+
+.mockup-wrapper-NewMockupInvite.fullscreen-NewMockupInvite {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  border-radius: 0;
+  padding: 40px;
+  background: #f9f5ef;
+}
+
+/* ---------- zoom scaler ---------- */
+.mockup-scaler-NewMockupInvite {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: center center;
+}
+
+/* ---------- phone frame ---------- */
+.phone-frame-NewMockupInvite {
+  width: 260px;
+  height: 520px;
+  background: #111;
+  border-radius: 38px;
+  box-shadow:
+    0 0 0 2px #2a2a2a,
+    0 0 0 5px #3a3a3a,
+    0 24px 60px rgba(0,0,0,0.35),
+    0 8px 20px rgba(0,0,0,0.2);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* side buttons */
+.phone-frame-NewMockupInvite::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 100px;
+  width: 4px;
+  height: 32px;
+  background: #333;
+  border-radius: 2px 0 0 2px;
+  box-shadow: 0 44px 0 #333, 0 80px 0 #333;
+}
+.phone-frame-NewMockupInvite::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 130px;
+  width: 4px;
+  height: 56px;
+  background: #333;
+  border-radius: 0 2px 2px 0;
+}
+
+/* ---------- notch / status bar ---------- */
+.phone-notch-NewMockupInvite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 6px;
+  background: #111;
+  color: #fff;
+  font-size: 9px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.phone-notch-time-NewMockupInvite {
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.phone-notch-island-NewMockupInvite {
+  width: 80px;
+  height: 22px;
+  background: #000;
+  border-radius: 20px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 8px;
+}
+
+.phone-notch-icons-NewMockupInvite {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 8px;
+  opacity: 0.8;
+}
+
+/* ---------- screen ---------- */
+.phone-screen-NewMockupInvite {
+  flex: 1;
+  background: #fff;
+  overflow: hidden;
+  position: relative;
+}
+
+.phone-iframe-NewMockupInvite {
+   width: 166.67%; /* 100 / 0.6 */
+  height: 166.67%;
+  border: none;
+  display: block;
+  transform: scale(0.6);
+  transform-origin: top left;
+}
+
+
+/* ---------- placeholder ---------- */
+.phone-placeholder-NewMockupInvite {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(160deg, #fdf8f2 0%, #f0e8d8 100%);
+}
+
+.placeholder-icon-NewMockupInvite {
+  font-size: 32px;
+  animation: pulse-NewMockupInvite 2s ease-in-out infinite;
+}
+
+.phone-placeholder-NewMockupInvite p {
+  font-size: 13px;
+  color: #000000;
+  padding: 0px 10px;
+  text-align: center;
+  
+}
+
+@keyframes pulse-NewMockupInvite {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+/* ---------- home bar ---------- */
+.phone-home-bar-NewMockupInvite {
+  height: 22px;
+  background: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.phone-home-bar-NewMockupInvite::after {
+  content: "";
+  width: 80px;
+  height: 4px;
+  background: rgba(255,255,255,0.3);
+  border-radius: 4px;
+}
+
+/* ---------- controls bar ---------- */
+.mockup-controls-NewMockupInvite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ctrl-btn-NewMockupInvite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1.5px solid #d4c4a0;
+  background: rgba(255,255,255,0.7);
+  color: #4a3f2f;
+  border-radius: 24px;
+  font-size: 12px;
+
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s, transform 0.12s;
+  backdrop-filter: blur(4px);
+}
+
+.ctrl-btn-NewMockupInvite:hover:not(:disabled) {
+  background: #fff;
+  border-color: #b8a070;
+  transform: translateY(-1px);
+}
+
+.ctrl-btn-NewMockupInvite:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.ctrl-btn-NewMockupInvite:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.zoom-group-NewMockupInvite {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255,255,255,0.7);
+  border: 1.5px solid #d4c4a0;
+  border-radius: 24px;
+  overflow: hidden;
+  backdrop-filter: blur(4px);
+}
+
+.fullscreen-btn-NewMockupInvite{
+  margin-right: auto;
+}
+.mockup-controls-NewMockupInvite{
+  width: 100%;
+}
+.zoom-btn-NewMockupInvite {
+  border: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  padding: 7px 10px !important;
+}
+
+.zoom-label-NewMockupInvite {
+  font-size: 11px;
+
+  color: #6a5a40;
+  min-width: 36px;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* =============================================
+   RESPONSIVE — small screens
+   On mobile the mockup floats as a FAB trigger
+   ============================================= */
+@media (max-width: 768px) {
+  .mockup-wrapper-NewMockupInvite {
+    /* Hidden by default on mobile — shown via portal or floating trigger */
+    display: none;
+  }
+
+  /* When explicitly shown (parent adds .mobile-visible class) */
+  .mockup-wrapper-NewMockupInvite.mobile-visible-NewMockupInvite {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    border-radius: 0;
+    padding: 20px;
+    background: rgba(249, 245, 239, 0.97);
+    backdrop-filter: blur(10px);
+    animation: fadeInUp-NewMockupInvite 0.3s ease;
+  }
+
+  @keyframes fadeInUp-NewMockupInvite {
+    from { opacity: 0; transform: translateY(40px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Close button shown in mobile-visible mode */
+  .mockup-close-btn-NewMockupInvite {
+    display: flex !important;
+  }
+}
+
+.mockup-close-btn-NewMockupInvite {
+  display: none;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: #4a3f2f;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  z-index: 10;
+}

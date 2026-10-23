@@ -1,0 +1,482 @@
+.containerAdminTemplate {
+  margin: 48px auto;
+  padding: 0 24px;
+}
+
+.formGroupAdminTemplate select {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 0.97rem;
+  background: #f9fafb;
+  transition: all 0.22s ease;
+  appearance: none; 
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%236b7280' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px;
+}
+
+.formGroupAdminTemplate select:focus {
+  border-color: #e9be5d;
+  box-shadow: 0 0 0 3px rgba(233, 190, 93, 0.18);
+  background: white;
+}
+
+.headerSectionAdminTemplate {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 40px;
+}
+
+.headerSectionAdminTemplate h1 {
+  margin: 0;
+  font-size: 2.1rem;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: -0.02em;
+}
+
+.btnPrimaryAdminTemplate {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 10px;
+  background: #e9be5d;
+  color: white;
+  font-weight: 600;
+  font-size: 0.97rem;
+  cursor: pointer;
+  transition: all 0.22s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+.btnPrimaryAdminTemplate:hover {
+  background: #c9a347;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.10);
+}
+
+/* ==================== CARDS - MELHORADO ==================== */
+.listSectionAdminTemplate {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+@media (min-width: 1024px) {
+  .listSectionAdminTemplate {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.cardAdminTemplate {
+  background: white;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  padding: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  transition: all 0.22s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  gap: 16px;
+}
+
+.cardAdminTemplate:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.10);
+  border-color: #d1d5db;
+}
+
+.infoAdminTemplate {
+  flex: 1;
+  min-width: 0;
+}
+
+.infoAdminTemplate h3 {
+  margin: 0 0 10px;
+  font-size: 1.28rem;
+  font-weight: 600;
+  color: #111827;
+  line-height: 1.3;
+}
+
+.infoAdminTemplate p {
+  margin: 5px 0;
+  color: #6b7280;
+  font-size: 0.93rem;
+}
+
+.urlAdminTemplate {
+  margin-top: 10px;
+  font-size: 0.9rem;
+  word-break: break-all;
+}
+
+.urlAdminTemplate span {
+  color: #e9be5d;
+  font-weight: 500;
+}
+
+/* Imagem Showcase mais compacta */
+.showcasePreviewAdminTemplate img {
+  max-height: 70px;
+  border-radius: 8px;
+  object-fit: cover;
+  margin-top: 8px;
+}
+
+.actionsAdminTemplate {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  margin-left: 12px;
+}
+
+.btnEditAdminTemplate,
+.btnDeleteAdminTemplate {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 10px;
+  font-weight: 500;
+  font-size: 0.93rem;
+  cursor: pointer;
+  transition: all 0.22s ease;
+  white-space: nowrap;
+}
+
+.btnEditAdminTemplate {
+  background: #000000;
+  color: white;
+}
+
+.btnEditAdminTemplate:hover {
+  background: #1f2937;
+  transform: translateY(-1px);
+}
+
+.btnDeleteAdminTemplate {
+  background: #ef4444;
+  color: white;
+}
+
+.btnDeleteAdminTemplate:hover {
+  background: #dc2626;
+  transform: translateY(-1px);
+}
+
+/* ==================== RESTO DO CSS (mantido igual) ==================== */
+
+.paletasPreviewContainer {
+  margin-top: 12px;
+}
+
+.paletasPreviewAdminTemplate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.paletaPreviewAdminTemplate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.coresListAdminTemplate {
+  display: flex;
+  gap: 8px;
+}
+
+.corBulletAdminTemplate {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.08);
+  transition: all 0.22s ease;
+}
+
+.corBulletAdminTemplate:hover {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 3px rgba(233, 190, 93, 0.3);
+}
+
+/* Modal */
+.modalOverlayAdminTemplate {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.25s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.modalContentAdminTemplate {
+  background: white;
+  width: 90%;
+  max-width: 580px;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.12);
+  position: relative;
+  animation: modalPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  max-height: 80vh !important;
+  overflow-y: auto;
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modalContentAdminTemplate h2 {
+  margin: 0 0 28px;
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.formContainerAdminTemplate {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+@media (min-width:600px) {
+  .formRow {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.formGroupAdminTemplate {
+  display: flex;
+  flex-direction: column;
+}
+
+.formGroupAdminTemplate label {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 8px;
+}
+
+.formGroupAdminTemplate input {
+  padding: 11px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 0.97rem;
+  transition: all 0.22s ease;
+  background: #f9fafb;
+}
+
+.formGroupAdminTemplate input:focus {
+  outline: none;
+  border-color: #e9be5d;
+  box-shadow: 0 0 0 3px rgba(233, 190, 93, 0.18);
+  background: white;
+}
+
+/* Paletas section */
+.paletasSectionAdminTemplate {
+  margin-top: 12px;
+  padding: 20px;
+  background: #f9fafb;
+  border-radius: 10px;
+  border: 1px dashed #d1d5db;
+}
+
+.paletasHeaderAdminTemplate {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.paletasHeaderAdminTemplate h3 {
+  margin: 0;
+  font-size: 1.18rem;
+  color: #1f2937;
+}
+
+.btnAddPaletaAdminTemplate {
+  padding: 8px 16px;
+  background: #e9be5d;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.btnAddPaletaAdminTemplate:hover {
+  background: #c9a347;
+  transform: translateY(-1px);
+}
+
+.paletaCardAdminTemplate {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+  transition: all 0.22s ease;
+}
+
+.paletaCardAdminTemplate:hover {
+  border-color: #e9be5d;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+.paletaHeaderAdminTemplate {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.paletaHeaderAdminTemplate h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #1f2937;
+}
+
+.btnRemovePaletaAdminTemplate {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: #fee2e2;
+  color: #ef4444;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.btnRemovePaletaAdminTemplate:hover {
+  background: #fecaca;
+  transform: scale(1.08);
+}
+
+.paletaCoresAdminTemplate {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+}
+
+.corInputGroupAdminTemplate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.corInputGroupAdminTemplate label {
+  font-size: 0.84rem;
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.corInputWrapperAdminTemplate {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.colorPickerAdminTemplate {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.colorPickerAdminTemplate:hover,
+.colorPickerAdminTemplate:focus {
+  border-color: #e9be5d;
+  box-shadow: 0 0 0 3px rgba(233, 190, 93, 0.2);
+}
+
+.corTextInputAdminTemplate {
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 0.94rem;
+  transition: all 0.22s ease;
+  width: calc(100% - 24px);
+}
+
+.corTextInputAdminTemplate:focus {
+  border-color: #e9be5d;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(233, 190, 93, 0.15);
+}
+
+.modalActionsAdminTemplate {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.btnCancelAdminTemplate,
+.btnSaveAdminTemplate {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.97rem;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.btnCancelAdminTemplate {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.btnCancelAdminTemplate:hover {
+  background: #d1d5db;
+  transform: translateY(-1px);
+}
+
+.btnSaveAdminTemplate {
+  background: #10b981;
+  color: white;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+}
+
+.btnSaveAdminTemplate:hover {
+  background: #059669;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}

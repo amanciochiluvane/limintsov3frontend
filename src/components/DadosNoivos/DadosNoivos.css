@@ -1,0 +1,12 @@
+.dadosProtagonistasPart2{
+    padding: 25px;
+}
+
+@media (min-width:1024px) {
+    .dadosProtagonistasPart2{
+        width: 80%;
+        margin: auto;
+        padding-top: 40px;
+}
+
+}

@@ -1,0 +1,253 @@
+/* ================================================================
+   SectionDadosBasicos.css  —  clean, underline-only inputs
+   ================================================================ */
+
+/* Backdrop */
+.sdb-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+  z-index: 1000;
+}
+
+/* Panel */
+.sdb-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 380px;
+  max-width: 100vw;
+  background: #ffffff;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  padding: 32px 28px 0;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+/* Close button — top right */
+.sdb-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background 0.15s;
+}
+.sdb-close:hover {
+  background: #f2f2f2;
+}
+
+/* Title */
+.sdb-title {
+  margin: 20px 0px;
+  margin-top: 20px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #111;
+  letter-spacing: -0.01em;
+}
+
+/* Tabs */
+.sdb-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+.sdb-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1.5px solid #DADADA;
+  background: transparent;
+  color: #555;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.sdb-tab.active {
+  border-color: #111;
+  background: #111;
+  color: #fff;
+}
+
+.sdb-tab:not(.active):hover {
+  border-color: #999;
+  color: #111;
+}
+
+/* Fields area — scrollable */
+.sdb-fields {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  scrollbar-width: none;
+  
+
+}
+.sdb-fields::-webkit-scrollbar { display: none; }
+
+/* Row of 2 fields */
+.sdb-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+/* Single field */
+.sdb-field {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 0 4px;
+  border-bottom: 1px solid #E8E8E8;
+}
+
+/* Label */
+.sdb-label {
+  font-size: 12px;
+  color: #888;
+  font-weight: 400;
+  margin-bottom: 6px;
+  font-family: inherit;
+}
+
+
+.sdb-input {
+  border: none !important;
+  outline: none !important;
+   box-shadow: none !important;
+  background: transparent;
+  font-size: 14px;
+
+  padding: 0;
+  width: 100%;
+}
+.sdb-input-textarea{
+     border: 1px solid #E8E8E8;
+     padding: 15px;
+     border-bottom: 0px;
+}
+.sdb-input:focus,.sdb-input-textarea:focus{
+   
+  outline: none !important;
+}
+
+.sdb-input::placeholder {
+  color: rgb(126, 126, 126);
+}
+
+/* Loading */
+.sdb-loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sdb-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #E8E8E8;
+  border-top-color: #111;
+  border-radius: 50%;
+  animation: sdbSpin 0.7s linear infinite;
+  display: inline-block;
+}
+
+@keyframes sdbSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Footer */
+.sdb-footer {
+  display: flex;
+  gap: 10px;
+  padding: 20px 0 28px;
+  justify-content: flex-end;
+  
+}
+
+.sdb-btn-cancel {
+  padding: 11px 24px;
+  border-radius: 24px;
+  border: 1.5px solid #DADADA;
+  background: transparent;
+  color: #111;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+
+  
+}
+
+
+.sdb-btn-cancel:hover {
+  border-color: #999;
+  background: #f7f7f7;
+}
+
+.sdb-btn-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 28px;
+  border-radius: 24px;
+  border: none;
+  background: #111;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s;
+}
+.sdb-btn-confirm:hover:not(:disabled) {
+  background: #333;
+}
+.sdb-btn-confirm:disabled {
+  background: #AAAAAA;
+  cursor: default;
+}
+
+.sdb-btn-spinner {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid rgba(255,255,255,0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: sdbSpin 0.6s linear infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .sdb-panel {
+    width: 100vw;
+    padding: 28px 20px 0;
+  }
+  .sdb-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

@@ -1,0 +1,355 @@
+/* Modal principal */
+.full-screen-map-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(8px);
+}
+
+.full-screen-map-content {
+  width: 95vw;
+  height: 95vh;
+  background-color: white;
+  border-radius: 16px;
+  padding: 2rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 500px) {
+  .full-screen-map-content {
+    overflow: auto;
+  }
+}
+
+/* Cabeçalho do mapa */
+.full-screen-map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 5px;
+}
+
+.header-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.full-screen-map-header h2 {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #5a4e3c;
+  margin-bottom: 0;
+  background: linear-gradient(45deg, #e9be5d, #d8ab40);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.instructionsGuest {
+  font-size: 12px !important;
+  color: #5a4e3c;
+  max-width: 800px;
+  line-height: 1.5;
+}
+
+@media (max-width: 480px) {
+  .full-screen-map-header h2 {
+    font-size: 15px !important ;
+  }
+
+  .instructionsGuest {
+    font-size: 10px !important;
+  }
+}
+
+.full-screen-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+@media (max-width: 500px) {
+  .full-screen-controls > .add-table-btn {
+    padding: 10px;
+    font-size: 10px;
+  }
+
+  .full-screen-controls > .search-boxGUEST {
+    min-width: 100px !important;
+  }
+
+  .full-screen-controls > .search-boxGUEST input {
+    font-size: 10px !important;
+  }
+}
+
+/* Container do mapa */
+.full-screen-map-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+@media (min-width: 1200px) {
+  .full-screen-map-container {
+    flex-direction: row;
+  }
+}
+
+/* Painel de convidados */
+.guests-panel.full-screen-guests {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: 300px;
+  height: 60%;
+  background-color: white;
+  border-right: 1px solid #ddd;
+  z-index: 1000;
+  overflow-y: auto;
+  box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
+  border-radius: 16px;
+
+}
+
+.guests-panel.hidden {
+  display: none;
+}
+
+.guests-panel.visible {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .guests-panel.full-screen-guests {
+    flex: none;
+    width: 400px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .guests-panel.full-screen-guests {
+    max-height: none;
+    height: 60% !important;
+  }
+}
+
+@media (max-width: 1200px) {
+  .guests-panel.full-screen-guests > .panel-header {
+    padding: 1.5rem 0.75rem;
+  }
+
+  .guests-panel.full-screen-guests > .panel-header > h3,
+  .guests-panel.full-screen-guests > .panel-header > span {
+    font-size: 12px;
+  }
+
+  .guests-panel.full-screen-guests > .panel-header > span {
+    padding: 2px;
+  }
+
+  .guests-panel.full-screen-guests > .guests-list {
+    height: 100%;
+  }
+
+  .guests-panel.full-screen-guests > .guests-list > .guest-item {
+    padding: 5px;
+  }
+
+  .guests-panel.full-screen-guests > .guests-list > .guest-item > .guest-avatar {
+    margin-top: 5px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .guests-panel.full-screen-guests > .guests-list > .guest-item > .guest-info > .guest-name {
+    font-size: 10px;
+  }
+}
+
+/* Estilos do painel de convidados */
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+  position: relative;
+}
+.full-screen-guests>.search-boxGUEST{
+  margin-top: 20px ;
+}
+
+.close-panel-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.2rem;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: #5a4e3c;
+}
+
+.close-panel-btn:hover {
+  color: #e9be5d;
+}
+
+.guests-list {
+  padding: 10px;
+}
+
+.guest-item {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  margin-bottom: 8px;
+  background: #f9f9f9;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.guest-item:hover {
+  background-color: #f0e9dd;
+}
+
+.guest-avatar {
+  margin-right: 10px;
+}
+
+.guest-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.guest-name {
+  font-weight: bold;
+}
+
+.guest-people {
+  font-size: 0.9rem;
+  color: #666;
+}
+
+/* Canvas e mesas */
+.canvas-panel {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  background-color: #faf8f3;
+  background-image: linear-gradient(to right, #f0e9dd 1px, transparent 1px),
+    linear-gradient(to bottom, #f0e9dd 1px, transparent 1px);
+  border-radius: 16px;
+  height: 40% !important;
+  height: calc(60% - 40px);
+  overflow: auto;
+  padding-top: 40px;
+}
+
+@media (max-width: 500px) {
+  .canvas {
+    height: 50px !important;
+  }
+}
+
+/* Personalização da barra de rolagem para navegadores baseados em WebKit (Chrome, Safari) */
+.canvas-panel::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.canvas-panel::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 5px;
+}
+
+.canvas-panel::-webkit-scrollbar-thumb {
+  background: #e9be5d;
+  border-radius: 5px;
+}
+
+.canvas-panel::-webkit-scrollbar-thumb:hover {
+  background: #ae8015;
+}
+
+/* Personalização da barra de rolagem para Firefox */
+.canvas-panel {
+  scrollbar-width: thin;
+  scrollbar-color: #e9be5d #f1f1f1;
+}
+
+.canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-size: 50px 50px;
+}
+
+.zoom-controls {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  gap: 0.5rem;
+  z-index: 10;
+}
+
+.zoom-controls button {
+  padding: 0.5rem;
+  background-color: #e9be5d;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.zoom-controls button:hover:not(:disabled) {
+  background-color: #d8ab40;
+}
+
+.table-card {
+  background-color: white;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  border: 2px solid transparent;
+  width: 250px;
+  height: 250px;
+  user-select: none;
+}
+
+.table-card .chair {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.table-card .chair.empty:hover {
+  background-color: #e9be5d;
+  color: white;
+}
+
+.table-card .chair.occupied:hover {
+  background-color: #d8ab40;
+  color: white;
+}

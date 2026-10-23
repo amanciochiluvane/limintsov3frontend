@@ -1,0 +1,63 @@
+/* Importação do YouTube — progresso */
+.sm-hint {
+  display: block;
+  margin-top: 6px;
+  color: #666;
+  font-size: 12px;
+}
+
+.sm-progress {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1.5px solid #EAEAEA;
+  border-radius: 12px;
+  background: #FAFAFA;
+}
+
+.sm-progress-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111;
+  margin-bottom: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sm-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #E6E6E6;
+  overflow: hidden;
+}
+
+.sm-progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: #111;
+  transition: width 0.4s ease;
+}
+
+.sm-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #555;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-progress-cancel {
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #dc3545;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.sm-progress-cancel:hover {
+  text-decoration: underline;
+}

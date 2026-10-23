@@ -1,0 +1,372 @@
+.imageLogin{
+    display:none;
+}
+
+.allLoginContent{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.loading-spinner {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(255,255,255,.3);
+    border-radius: 50%;
+    border-top-color: #fff;
+    animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.loginContent>img{
+    width: 190px;
+    display: block;
+    margin: auto;
+}
+
+.loginContentTextIntro{
+    width: max-content;
+    margin: auto;
+    margin-top: -10px;
+}
+
+.loginContentTextIntro>h2{
+    font-size: 24px;
+}
+
+.loginContent>form{
+    width: 300px;
+    margin: auto;
+    margin-top: 25px;
+    position: relative;
+}
+
+.loginContent>form>article{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+#esqueciSenha{
+    color: #E9BE5D;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+#esqueciSenha:hover{
+    color: rgb(114, 91, 36);
+}
+
+
+
+.password-container {
+    position: relative;
+    width: 100%;
+}
+
+
+
+.password-toggle-icon {
+    position: absolute;
+    right: 10px;
+    top: 60%;
+    transform: translateY(-60%);
+    cursor: pointer;
+    color: #666;
+    font-size: 18px;
+}
+
+.password-toggle-icon:hover {
+    color: #E9BE5D;
+}
+
+
+
+.formGroupEspecialOne{
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    
+}
+.formGroupEspecialOne>p,.formGroupEspecialOne>label{
+    font-size: 14px;
+    font-weight: 500;
+}
+.formGroupEspecialOne>input,.formGroupEspecialOne>div{
+    padding: 10px 15px;
+    border-radius: 10px;
+    border: none;
+    border: 1px solid rgb(176, 176, 176);
+    background: transparent;
+   
+   
+}
+.formGroupEspecialOne>input:focus{
+    border: 1px solid #bc8e20 !important;
+    outline: none !important;
+  box-shadow: none !important;
+}
+.formGroupEspecialOne>div:hover{
+     border: 1px solid #bc8e20 !important;
+}
+.formGroupEspecialOne>div>input{
+    border: none;  
+}
+.password-container input {
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.password-container input:focus {
+   
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+
+
+
+#submeter{
+    background-color: black;
+    color:white;
+    padding: 11px 35px;
+    border: none;
+    border-radius: 20px;
+    margin: auto;
+    margin-top: 20px;
+    display: block;
+    font-weight: 700;
+    font-size:14px;
+}
+
+#submeter:hover{
+    cursor: pointer;
+    box-shadow: 2px 2px 2px black;
+    transform: translateY(-1px) !important;
+    transition: transform 0.2s ease;
+}
+
+.loginGoogle{
+    text-align: center;
+    margin-top: 20px;
+}
+
+.dividerGoogle{
+    display: flex;
+    align-items: center;
+    text-align: center;
+    color: gray;
+    font-size: 14px;
+    width: 300px;
+    margin: auto;
+    margin-bottom:20px;
+}
+
+.dividerGoogle::before,
+.dividerGoogle::after {
+    content: "";
+    flex: 1;
+    border-bottom: 1px solid rgb(63, 63, 63);
+    margin: 5px;
+}
+
+.LoginGoogle2321{
+    width:max-content;
+    margin:auto;
+}
+
+.loginGoogle>button{
+    display:flex;
+    background-color: white;
+    border: 1px solid rgb(122, 122, 122);
+    margin: auto;
+    margin-top: 20px;
+    gap: 10px;
+    padding: 2px 20px;
+    border-radius: 20px;
+    transition: background-color 0.2s;
+}
+
+.loginGoogle>button:hover{
+    background-color: #f5d68f;
+    cursor: pointer;
+}
+
+.loginGoogle>button>img{
+    width: 40px;
+}
+
+.loginGoogle>button>p{
+    margin-top: 9px;
+    font-size: 15px;
+}
+
+.criarContaText{
+    width: max-content;
+    margin: auto;
+    margin-top: 20px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.criarContaText>a{
+    margin-left: 5px;
+    color: #E9BE5D;
+}
+
+.criarContaText>a:hover{
+    cursor: pointer;
+    color:rgb(114, 91, 36);
+}
+
+.forgot-password-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease-in-out;
+}
+
+.forgot-password-modal.show {
+    opacity: 1;
+    visibility: visible;
+}
+
+.forgot-password-content {
+    background-color: white;
+    padding: 30px;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 400px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    transform: translateY(-20px);
+    transition: transform 0.3s ease-in-out;
+    position: relative;
+}
+
+.forgot-password-modal.show .forgot-password-content {
+    transform: translateY(0);
+}
+
+.forgot-password-content h3 {
+    color: #000000;
+    margin-bottom: 10px;
+    font-size: 1.5rem;
+    text-align: center;
+}
+
+.forgot-password-content p {
+    color: #000000;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.forgot-password-content input {
+    width: 90%;
+    padding: 14px 16px;
+    border: 2px solid #616161;
+    border-radius: 8px;
+    font-size: 16px;
+    margin-bottom: 20px;
+    transition: all 0.3s;
+}
+
+.forgot-password-content input:focus {
+    border-color: #E9BE5D;
+    outline: none;
+    box-shadow: 0 0 0 1px #E9BE5D;
+}
+
+.modal-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+
+.submit-btn, .cancel-btn {
+    padding: 0px 24px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    border: none;
+}
+
+.submit-btn:hover {
+    cursor: pointer !important;
+}
+
+.submit-btn:disabled {
+    background-color: #a0aec0;
+    cursor: not-allowed;
+}
+
+.cancel-btn {
+    background-color: #d3d3d3;
+    color: #000000;
+    border-radius: 30px;
+    cursor: pointer !important;
+}
+
+.cancel-btn:hover {
+    background-color: #8f8f8f;
+}
+
+/* Adicionando animação de fade in */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.forgot-password-modal {
+    animation: fadeIn 0.3s ease-in-out forwards;
+}
+
+@media(min-width:700px){
+    .imageLogin{
+        display: block;
+        background-image:url("/imageLogin.jpg") ;
+        width: calc(100% - 300px);
+        height: 100vh;
+        background-size: cover;
+        background-position: 50%;
+        
+    }
+    .loginContainer{
+        display:flex;
+    }
+    .loginContent{
+        padding: 0px 60px;
+    }
+}
+
+@media(min-width:1024px){
+    .loginContent{
+        padding: 0px 120px;
+    }
+    .loginContent>img{
+       
+    }
+    .loginContentTextIntro{
+        text-align: center;
+        margin-top: -5px;
+    }
+}

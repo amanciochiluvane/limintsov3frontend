@@ -83,13 +83,7 @@ function PageSettings({ onClose }: { onClose?: () => void }) {
           </Row>
           <div className="ed-hint">Num computador, o convidado vê um código QR para abrir o convite no telemóvel (onde o convite foi pensado para ser visto). Telemóveis e tablets veem o convite normalmente.</div>
         </Group>
-        <Group title="Música de fundo">
-          <Row label="Ficheiro">
-            <TextField value={page.music?.src ?? ''} placeholder="https://…/musica.mp3" onChange={(src) => setPage(store.getState().ydoc, { ...page, music: src.trim() ? { src: src.trim(), autoplay: page.music?.autoplay ?? true } : undefined })} />
-          </Row>
-          {page.music && <Row label="Tocar ao abrir"><Toggle value={page.music.autoplay} onChange={(autoplay) => setPage(store.getState().ydoc, { ...page, music: { ...page.music!, autoplay } })} /></Row>}
-          <div className="ed-hint">Aparece um botão de música no canto do convite. Por regra dos browsers, o som só começa depois do primeiro toque do convidado.</div>
-        </Group>
+        <MusicSettings />
         <div className="ed-insp-empty">
           <LuMousePointer2 size={22} />
           <h4>Nada selecionado</h4>
@@ -97,5 +91,37 @@ function PageSettings({ onClose }: { onClose?: () => void }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Música de fundo: a do evento (escolhida no painel, a partir do YouTube) ou um endereço. */
+function MusicSettings() {
+  const store = useEditorStore();
+  const page = useEditor((s) => s.doc.page);
+  const eventMusic = useEditor((s) => s.context.evento?.musica ?? null);
+  const music = page.music;
+  const mode = !music ? 'nenhuma' : music.source === 'evento' ? 'evento' : 'ficheiro';
+  const set = (next: typeof music) => setPage(store.getState().ydoc, { ...page, music: next });
+  const autoplay = music?.autoplay ?? true;
+  return (
+    <Group title="Música de fundo">
+      <div className="ed-seg ed-seg-block" style={{ marginBottom: 8 }}>
+        <button className={mode === 'evento' ? 'on' : ''} onClick={() => set({ source: 'evento', src: '', autoplay })}>Do evento</button>
+        <button className={mode === 'ficheiro' ? 'on' : ''} onClick={() => set({ source: 'ficheiro', src: music?.source === 'evento' ? '' : music?.src ?? '', autoplay })}>Endereço</button>
+        <button className={mode === 'nenhuma' ? 'on' : ''} onClick={() => set(undefined)}>Sem música</button>
+      </div>
+      {mode === 'evento' && (
+        eventMusic
+          ? <audio controls src={eventMusic} style={{ width: '100%', height: 32 }} />
+          : <div className="ed-hint" style={{ marginTop: 0 }}>Ainda não há música do evento. No painel do convite, em "Música de Fundo", cole o link do YouTube: a música aparece aqui sozinha.</div>
+      )}
+      {mode === 'ficheiro' && (
+        <Row label="Ficheiro">
+          <TextField value={music?.src ?? ''} placeholder="https://…/musica.mp3" onChange={(src) => set({ source: 'ficheiro', src: src.trim(), autoplay })} />
+        </Row>
+      )}
+      {music && <Row label="Tocar ao abrir"><Toggle value={autoplay} onChange={(v) => set({ ...music, autoplay: v })} /></Row>}
+      <div className="ed-hint">Aparece um botão de música no canto do convite. Por regra dos browsers, o som só começa depois do primeiro toque do convidado.</div>
+    </Group>
   );
 }

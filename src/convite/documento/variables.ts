@@ -12,6 +12,8 @@ export interface InviteContext {
     organizacao?: string | null;
     mapa?: string | null;
     galeria?: string[];
+    /** Música de fundo escolhida no painel. */
+    musica?: string | null;
     protagonistas?: string[];
   } | null;
   locale?: 'pt' | 'en';

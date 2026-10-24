@@ -16,6 +16,7 @@ export interface EventoContexto {
   organizacao: string | null;
   mapa: string | null;
   galeria: string[];
+  musica?: string | null;
   fotoPerfil?: string | null;
   siteUrl?: string | null;
   conviteModo?: 'link_externo' | 'editor';

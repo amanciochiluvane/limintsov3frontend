@@ -48,6 +48,7 @@ export interface InviteRendererProps {
 
 export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction, editingTextId, textEditor, className, style }: InviteRendererProps) {
   const css = useMemo(() => documentCss(doc), [doc]);
+  const musicSrc = doc.page.music?.source === 'evento' ? ctx.evento?.musica : doc.page.music?.src;
   const isDesktop = useIsDesktop();
   // só no convite publicado: no editor e na pré-visualização vê-se sempre o convite
   const locked = mode === 'live' && !!doc.page.desktopLock && isDesktop;
@@ -83,7 +84,7 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
       <style>{css}</style>
       <div ref={rootRef} className={`inv-root${mode === 'edit' ? ' inv-editing' : ''}${className ? ` ${className}` : ''}`} style={style} lang={doc.meta.locale}>
         {doc.root.map((id) => <NodeView key={id} id={id} />)}
-        {doc.page.music?.src && mode !== 'edit' && <MusicPlayer src={doc.page.music.src} autoplay={doc.page.music.autoplay} />}
+        {musicSrc && mode !== 'edit' && <MusicPlayer src={musicSrc} autoplay={doc.page.music!.autoplay} />}
       </div>
     </Env.Provider>
   );

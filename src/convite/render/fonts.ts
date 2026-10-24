@@ -3,38 +3,47 @@ import { useEffect } from 'react';
 
 const loaded = new Set<string>();
 
-// Fontes do sistema que não se pedem ao Google
-const SYSTEM = new Set(['serif', 'sans-serif', 'system-ui', 'Georgia', 'Arial', 'Helvetica', 'Times New Roman']);
+// Fontes do sistema que não existem no Google Fonts (vêm, por exemplo, dos convites do Elementor)
+const SYSTEM = new Set([
+  'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'inherit', 'initial',
+  'georgia', 'arial', 'helvetica', 'helvetica neue', 'times new roman', 'times', 'verdana', 'tahoma',
+  'trebuchet ms', 'courier new', 'segoe ui', 'blinkmacsystemfont', '-apple-system', 'apple color emoji',
+]);
 
-export function fontsHref(families: string[]): string | null {
-  const wanted = families.filter((f) => f && !SYSTEM.has(f));
-  if (wanted.length === 0) return null;
-  const params = wanted
-    .map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400`)
-    .join('&');
-  return `https://fonts.googleapis.com/css2?${params}&display=swap`;
+/** Família que vale a pena pedir ao Google (não do sistema, não uma lista "a, b, c"). */
+export const isGoogleCandidate = (family: string) => {
+  const f = family.trim();
+  return !!f && !f.startsWith('-') && !f.startsWith('$') && !f.includes(',') && !SYSTEM.has(f.toLowerCase());
+};
+
+const familyParam = (f: string) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}`;
+const WEIGHTS = ':ital,wght@0,300;0,400;0,500;0,600;0,700;1,400';
+
+/** Uma folha por família: se o Google não conhecer uma (ou um peso), as outras carregam na mesma. */
+function loadFamily(family: string) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?${familyParam(family)}${WEIGHTS}&display=swap`;
+  // algumas famílias não têm todos os pesos: tenta-se de novo só com o peso normal
+  link.onerror = () => {
+    const fallback = document.createElement('link');
+    fallback.rel = 'stylesheet';
+    fallback.href = `https://fonts.googleapis.com/css2?${familyParam(family)}&display=swap`;
+    fallback.onerror = () => fallback.remove();
+    document.head.appendChild(fallback);
+    link.remove();
+  };
+  document.head.appendChild(link);
 }
 
 export function useGoogleFonts(families: string[]) {
   const key = [...new Set(families)].sort().join('|');
   useEffect(() => {
-    const missing = key.split('|').filter((f) => f && !loaded.has(f));
-    if (missing.length === 0) return;
-    const href = fontsHref(missing);
-    if (!href) return;
-    missing.forEach((f) => loaded.add(f));
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    // algumas famílias podem não ter todos os pesos: o Google ignora o pedido inteiro,
-    // por isso tenta-se de novo só com o peso normal
-    link.onerror = () => {
-      const fallback = document.createElement('link');
-      fallback.rel = 'stylesheet';
-      fallback.href = `https://fonts.googleapis.com/css2?${missing.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}`).join('&')}&display=swap`;
-      document.head.appendChild(fallback);
-    };
-    document.head.appendChild(link);
+    const missing = key.split('|').filter((f) => isGoogleCandidate(f) && !loaded.has(f));
+    for (const f of missing) {
+      loaded.add(f);
+      loadFamily(f);
+    }
   }, [key]);
 }
 

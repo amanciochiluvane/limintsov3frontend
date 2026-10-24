@@ -387,7 +387,12 @@ export const InviteDoc = z.object({
   page: z.object({
     background: Fill,
     contentWidth: z.number().min(320).max(1920), // largura do conteúdo "boxed" no computador
-    music: z.object({ src: z.string(), autoplay: z.boolean() }).optional(),
+    music: z.object({
+      src: z.string(),
+      autoplay: z.boolean(),
+      /** "evento": a música escolhida no painel do cliente (YouTube → Sanity); senão o endereço em src. */
+      source: z.enum(['evento', 'ficheiro']).optional(),
+    }).optional(),
     /** No computador mostra um código QR para abrir o convite no telemóvel. */
     desktopLock: z.boolean().optional(),
   }),

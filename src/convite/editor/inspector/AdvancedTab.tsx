@@ -77,9 +77,20 @@ function PositionGroup({ node }: { node: Node }) {
               setF({ anchorX, x });
             }} options={[{ value: 'left', label: 'Esq.' }, { value: 'center', label: 'Centro' }, { value: 'right', label: 'Dir.' }]} />
           </Row>
+          <Row label="Vertical">
+            <Segmented value={f.anchorY ?? 'top'} onChange={(anchorY) => {
+              // mantém o elemento no mesmo sítio ao trocar de âncora
+              const st = store.getState();
+              const board = document.querySelector<HTMLElement>('.ed-artboard');
+              const sec = sectionOf(st.doc, node.id);
+              const sh = board && sec ? measureNode(board, sec, st.zoom)?.h ?? 0 : 0;
+              const top = f.anchorY === 'bottom' ? sh - f.y - f.h : f.y;
+              setF({ anchorY: anchorY === 'top' ? undefined : 'bottom', y: anchorY === 'bottom' ? sh - top - f.h : top });
+            }} options={[{ value: 'top', label: 'Topo' }, { value: 'bottom', label: 'Fundo' }]} />
+          </Row>
           <div className="ed-grid2" style={{ marginBottom: 8 }}>
             <NumberField value={f.x} onChange={(x) => setF({ x: x ?? 0 })} scrubLabel="X" />
-            <NumberField value={f.y} onChange={(y) => setF({ y: y ?? 0 })} scrubLabel="Y" />
+            <NumberField value={f.y} onChange={(y) => setF({ y: y ?? 0 })} scrubLabel={f.anchorY === 'bottom' ? '↧' : 'Y'} />
             <NumberField value={f.w} onChange={(w) => setF({ w: Math.max(8, w ?? 8) })} scrubLabel="L" min={8} />
             <NumberField value={f.h} onChange={(h) => setF({ h: Math.max(8, h ?? 8) })} scrubLabel="A" min={8} />
           </div>

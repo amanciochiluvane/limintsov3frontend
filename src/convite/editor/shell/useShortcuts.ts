@@ -67,7 +67,8 @@ export function useShortcuts(store: EditorStore) {
           for (const n of free) {
             const f = resolveFrame(n.frame!, st.breakpoint);
             const sx = f.anchorX === 'right' ? -dx : dx;
-            setFrame(st.ydoc, n.id, st.breakpoint, { ...f, x: f.x + sx, y: f.y + dy });
+            const sy = f.anchorY === 'bottom' ? -dy : dy;
+            setFrame(st.ydoc, n.id, st.breakpoint, { ...f, x: f.x + sx, y: f.y + sy });
           }
         });
       }

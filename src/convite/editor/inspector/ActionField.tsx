@@ -11,6 +11,7 @@ const KINDS: { value: Action['kind']; label: string }[] = [
   { value: 'url', label: 'Abrir endereço' },
   { value: 'whatsapp', label: 'Enviar WhatsApp' },
   { value: 'scroll', label: 'Ir para secção' },
+  { value: 'open', label: 'Abrir o convite (ecrã de abertura)' },
 ];
 
 export function ActionField({ value, onChange }: { value: Action | undefined; onChange: (a: Action) => void }) {
@@ -28,7 +29,7 @@ export function ActionField({ value, onChange }: { value: Action | undefined; on
               case 'url': return onChange({ kind: 'url', href: 'https://', newTab: true });
               case 'whatsapp': return onChange({ kind: 'whatsapp', phone: '', text: '' });
               case 'scroll': return onChange({ kind: 'scroll', target: sections[0]?.id ?? '' });
-              case 'rsvp': case 'map': case 'calendar': return onChange({ kind: k });
+              case 'rsvp': case 'map': case 'calendar': case 'open': return onChange({ kind: k });
               default: return onChange({ kind: 'none' });
             }
           }}

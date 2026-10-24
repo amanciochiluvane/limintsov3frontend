@@ -14,5 +14,5 @@
     "allowJs": false,
     "types": ["vite/client"]
   },
-  "include": ["src/convite/**/*"]
+  "include": ["src/convite/**/*", "scripts/**/*.ts", "dev/**/*.tsx"]
 }

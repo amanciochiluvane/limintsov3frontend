@@ -1,6 +1,6 @@
 // Renderizador do convite: o mesmo componente desenha a tela do editor, a pré-visualização
 // e o convite publicado que o convidado abre.
-import { createContext, memo, useContext, useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { Action, InviteDoc, Node, NodeOf } from '../documento/schema';
 import { sanitizeHtml } from '../documento/sanitize';
 import { applyVariables, type InviteContext } from '../documento/variables';
@@ -8,6 +8,8 @@ import { documentCss, nodeClass, usedFonts } from './css';
 import { useGoogleFonts } from './fonts';
 import { recolorSvg, sanitizeSvg } from './svg';
 import { Countdown, Gallery, MapEmbed, Rsvp, Video, type RsvpHandler } from './widgets';
+import { Guestbook, Lottie, MusicPlayer, type GuestbookHandler } from './extras';
+import { SectionDividers } from './dividers';
 import './invite.css';
 
 export type RenderMode = 'edit' | 'preview' | 'live';
@@ -17,10 +19,14 @@ interface RenderEnv {
   mode: RenderMode;
   ctx: InviteContext;
   rsvp?: RsvpHandler;
+  guestbook?: GuestbookHandler;
   onAction?: (action: Action) => void;
   /** Nó em edição de texto no editor: em vez do texto, desenha o editor fornecido (no mesmo sítio e com as mesmas classes). */
   editingTextId?: string | null;
   textEditor?: (node: NodeOf<'text'>, attrs: Common) => ReactNode;
+  /** Ecrã de abertura já fechado pelo convidado. */
+  coverOpened: boolean;
+  openCover: () => void;
 }
 
 const Env = createContext<RenderEnv | null>(null);
@@ -31,6 +37,7 @@ export interface InviteRendererProps {
   mode: RenderMode;
   ctx?: InviteContext;
   rsvp?: RsvpHandler;
+  guestbook?: GuestbookHandler;
   onAction?: (action: Action) => void;
   editingTextId?: string | null;
   textEditor?: (node: NodeOf<'text'>, attrs: Common) => ReactNode;
@@ -38,15 +45,22 @@ export interface InviteRendererProps {
   style?: CSSProperties;
 }
 
-export function InviteRenderer({ doc, mode, ctx = {}, rsvp, onAction, editingTextId, textEditor, className, style }: InviteRendererProps) {
+export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction, editingTextId, textEditor, className, style }: InviteRendererProps) {
   const css = useMemo(() => documentCss(doc), [doc]);
   useGoogleFonts(useMemo(() => usedFonts(doc), [doc]));
   const rootRef = useRef<HTMLDivElement>(null);
-  useEntranceAnimations(rootRef, mode === 'live' || mode === 'preview');
+  const [coverOpened, setCoverOpened] = useState(false);
+  // as animações só começam depois de abrir o convite (senão correm por trás da capa)
+  const hasCover = useMemo(() => doc.root.some((id) => (doc.nodes[id] as NodeOf<'section'> | undefined)?.props.cover), [doc.root, doc.nodes]);
+  useEntranceAnimations(rootRef, (mode === 'live' || mode === 'preview') && (!hasCover || coverOpened));
+  const openCover = useCallback(() => {
+    setCoverOpened(true);
+    window.dispatchEvent(new Event('inv:open')); // o leitor de música começa a tocar
+  }, []);
 
   const env = useMemo<RenderEnv>(
-    () => ({ nodes: doc.nodes, mode, ctx: { ...ctx, locale: doc.meta.locale }, rsvp, onAction, editingTextId, textEditor }),
-    [doc.nodes, mode, ctx, doc.meta.locale, rsvp, onAction, editingTextId, textEditor]
+    () => ({ nodes: doc.nodes, mode, ctx: { ...ctx, locale: doc.meta.locale }, rsvp, guestbook, onAction, editingTextId, textEditor, coverOpened, openCover }),
+    [doc.nodes, mode, ctx, doc.meta.locale, rsvp, guestbook, onAction, editingTextId, textEditor, coverOpened, openCover]
   );
 
   return (
@@ -54,6 +68,7 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, onAction, editingTex
       <style>{css}</style>
       <div ref={rootRef} className={`inv-root${mode === 'edit' ? ' inv-editing' : ''}${className ? ` ${className}` : ''}`} style={style} lang={doc.meta.locale}>
         {doc.root.map((id) => <NodeView key={id} id={id} />)}
+        {doc.page.music?.src && mode !== 'edit' && <MusicPlayer src={doc.page.music.src} autoplay={doc.page.music.autoplay} />}
       </div>
     </Env.Provider>
   );
@@ -114,10 +129,11 @@ function actionHref(action: Action | undefined): string | undefined {
 }
 
 function useActionHandler(action: Action | undefined) {
-  const { mode, onAction } = useEnv();
+  const { mode, onAction, openCover } = useEnv();
   return (e: MouseEvent) => {
     if (mode === 'edit') { e.preventDefault(); return; }
     if (!action || action.kind === 'none') return;
+    if (action.kind === 'open') { e.preventDefault(); openCover(); return; }
     if (action.kind === 'scroll') {
       e.preventDefault();
       document.querySelector(`[data-node-id="${action.target}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -141,15 +157,21 @@ function NodeElement({ node }: { node: Node }) {
   };
 
   switch (node.type) {
-    case 'section':
+    case 'section': {
+      // ecrã de abertura: fixo por cima do convite até ser aberto (no editor é uma secção normal)
+      const cover = node.props.cover && env.mode !== 'edit';
+      if (cover && env.coverOpened) return null;
+      const pinned = node.props.pinned && env.mode !== 'edit' ? ` inv-pinned-${node.props.pinned}` : '';
       return (
-        <section {...common} className={`inv-section ${common.className}`} id={node.props.anchor || undefined}>
+        <section {...common} className={`inv-section ${common.className}${cover ? ' inv-cover' : ''}${pinned}`} id={node.props.anchor || undefined}>
+          <SectionDividers top={node.props.dividers?.top} bottom={node.props.dividers?.bottom} />
           <div className="inv-sec-inner">
             {node.children.filter((c) => env.nodes[c]?.position !== 'free').map((c) => <NodeView key={c} id={c} />)}
           </div>
           {node.children.filter((c) => env.nodes[c]?.position === 'free').map((c) => <NodeView key={c} id={c} />)}
         </section>
       );
+    }
     case 'container':
       return <ContainerElement node={node} common={common} />;
     case 'text':
@@ -192,6 +214,14 @@ function NodeElement({ node }: { node: Node }) {
       );
     case 'icon':
       return <IconElement node={node} common={common} />;
+    case 'lottie':
+      return <div {...common} className={`inv-lottie ${common.className}`}>{withLoop(node, env.mode, <Lottie node={node} play={env.mode !== 'edit'} />)}</div>;
+    case 'guestbook':
+      return (
+        <div {...common} className={`inv-guestbook-wrap ${common.className}`}>
+          <Guestbook node={node} handler={env.guestbook} interactive={env.mode === 'live'} defaultName={env.ctx.convidado?.nome ?? undefined} />
+        </div>
+      );
   }
 }
 
@@ -200,7 +230,12 @@ export type Common = { className: string; style?: CSSProperties; 'data-node-id':
 function ContainerElement({ node, common }: { node: NodeOf<'container'>; common: Common }) {
   const env = useEnv();
   const onClick = useActionHandler(node.props.action);
-  const children = node.children.map((c) => <NodeView key={c} id={c} />);
+  const children = (
+    <>
+      <SectionDividers top={node.props.dividers?.top} bottom={node.props.dividers?.bottom} />
+      {node.children.map((c) => <NodeView key={c} id={c} />)}
+    </>
+  );
   const href = actionHref(node.props.action);
   if (node.props.action && node.props.action.kind !== 'none') {
     return <a {...common} className={`inv-container ${common.className}`} href={href ?? '#'} onClick={onClick} target={node.props.action.kind === 'url' && node.props.action.newTab ? '_blank' : undefined} rel="noopener noreferrer">{withLoop(node, env.mode, children)}</a>;

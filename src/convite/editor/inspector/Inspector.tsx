@@ -9,7 +9,7 @@ import { useEditor, useEditorStore } from '../state/store';
 import { usePickImage } from '../shell/ImagePicker';
 import { AdvancedTab } from './AdvancedTab';
 import { ContentTab } from './ContentTab';
-import { FillField, Group, NumberField, Row } from './controls';
+import { FillField, Group, NumberField, Row, TextField, Toggle } from './controls';
 import { StyleTab } from './StyleTab';
 
 type Tab = 'content' | 'style' | 'advanced';
@@ -76,6 +76,13 @@ function PageSettings({ onClose }: { onClose?: () => void }) {
         <Group title="Conteúdo">
           <Row label="Largura máx."><NumberField value={page.contentWidth} min={320} max={1920} unit="px" onChange={(v) => setPage(store.getState().ydoc, { ...page, contentWidth: v ?? 1100 })} /></Row>
           <div className="ed-hint">Largura do conteúdo centrado das secções no computador.</div>
+        </Group>
+        <Group title="Música de fundo">
+          <Row label="Ficheiro">
+            <TextField value={page.music?.src ?? ''} placeholder="https://…/musica.mp3" onChange={(src) => setPage(store.getState().ydoc, { ...page, music: src.trim() ? { src: src.trim(), autoplay: page.music?.autoplay ?? true } : undefined })} />
+          </Row>
+          {page.music && <Row label="Tocar ao abrir"><Toggle value={page.music.autoplay} onChange={(autoplay) => setPage(store.getState().ydoc, { ...page, music: { ...page.music!, autoplay } })} /></Row>}
+          <div className="ed-hint">Aparece um botão de música no canto do convite. Por regra dos browsers, o som só começa depois do primeiro toque do convidado.</div>
         </Group>
         <div className="ed-insp-empty">
           <LuMousePointer2 size={22} />

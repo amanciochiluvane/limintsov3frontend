@@ -8,7 +8,7 @@ import { resolveFrame } from '../../documento/responsive';
 import { moveNode, sectionOf, setFrame, setStyle, transactLocal } from '../state/ops';
 import type { DragInsert, EditorStore } from '../state/store';
 import { findDropTarget, type DropTarget } from './dropTarget';
-import { frameLeft, measure, measureNode, nodeEl, rotatePoint, snapBox, snapTargets, withLeft, type Guide, type Rect } from './geometry';
+import { frameLeft, frameTop, measure, measureNode, nodeEl, rotatePoint, snapBox, snapTargets, withLeft, withTop, type Guide, type Rect } from './geometry';
 
 export type HandleDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -89,7 +89,7 @@ export function useDrag({ store, artboard }: Ctx) {
       if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < DRAG_THRESHOLD) return;
       moved = true;
       const f0 = main.frame;
-      const box = { x: frameLeft(f0, main.section.w) + dx, y: f0.y + dy, w: f0.w, h: f0.h };
+      const box = { x: frameLeft(f0, main.section.w) + dx, y: frameTop(f0, main.section.h) + dy, w: f0.w, h: f0.h };
       const snap = ev.altKey || f0.rotation % 360 !== 0
         ? { dx: 0, dy: 0, guides: [] as Guide[] }
         : snapBox(box, main.targets, 6 / main.zoom, { x: 0, y: 0, w: main.section.w, h: main.section.h });
@@ -98,7 +98,8 @@ export function useDrag({ store, artboard }: Ctx) {
       transactLocal(ydoc, () => {
         for (const s of starts) {
           const left = frameLeft(s.frame, main.section.w) + ox;
-          setFrame(ydoc, s.id, main.breakpoint, withLeft({ ...s.frame, y: s.frame.y + oy }, left, main.section.w));
+          const top = frameTop(s.frame, main.section.h) + oy;
+          setFrame(ydoc, s.id, main.breakpoint, withTop(withLeft(s.frame, left, main.section.w), top, main.section.h));
         }
       });
       setFeedback({
@@ -116,7 +117,7 @@ export function useDrag({ store, artboard }: Ctx) {
     if (!ctx) return;
     const f0 = ctx.frame;
     const left0 = frameLeft(f0, ctx.section.w);
-    const c0 = { x: left0 + f0.w / 2, y: f0.y + f0.h / 2 };
+    const c0 = { x: left0 + f0.w / 2, y: frameTop(f0, ctx.section.h) + f0.h / 2 };
     const sxDir = dir.includes('e') ? 1 : dir.includes('w') ? -1 : 0;
     const syDir = dir.includes('s') ? 1 : dir.includes('n') ? -1 : 0;
     const corner = sxDir !== 0 && syDir !== 0;
@@ -135,7 +136,7 @@ export function useDrag({ store, artboard }: Ctx) {
       // o lado oposto fica fixo: desloca o centro metade da variação, no eixo do elemento
       const shift = rotatePoint({ x: (sxDir * (w - f0.w)) / 2, y: (syDir * (h - f0.h)) / 2 }, { x: 0, y: 0 }, f0.rotation);
       const c = { x: c0.x + shift.x, y: c0.y + shift.y };
-      const next: Frame = withLeft({ ...f0, w, h, y: c.y - h / 2 }, c.x - w / 2, ctx.section.w);
+      const next: Frame = withTop(withLeft({ ...f0, w, h }, c.x - w / 2, ctx.section.w), c.y - h / 2, ctx.section.h);
       setFrame(store.getState().ydoc, id, ctx.breakpoint, next);
       setFeedback({ ...EMPTY, label: { x: ctx.section.x + c.x - w / 2, y: ctx.section.y + c.y + h / 2 + 8, text: `${Math.round(w)} × ${Math.round(h)}` } });
     }, () => {});
@@ -149,7 +150,7 @@ export function useDrag({ store, artboard }: Ctx) {
     const f0 = ctx.frame;
     const a = board.getBoundingClientRect();
     const cx = a.left + (ctx.section.x + frameLeft(f0, ctx.section.w) + f0.w / 2) * ctx.zoom;
-    const cy = a.top + (ctx.section.y + f0.y + f0.h / 2) * ctx.zoom;
+    const cy = a.top + (ctx.section.y + frameTop(f0, ctx.section.h) + f0.h / 2) * ctx.zoom;
 
     run((ev) => {
       let deg = (Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90;
@@ -157,7 +158,7 @@ export function useDrag({ store, artboard }: Ctx) {
       else for (const m of [0, 90, 180, 270, 360, -90]) if (Math.abs(deg - m) < 3) deg = m;
       deg = ((deg % 360) + 540) % 360 - 180;
       setFrame(store.getState().ydoc, id, ctx.breakpoint, { ...f0, rotation: deg });
-      setFeedback({ ...EMPTY, label: { x: ctx.section.x + frameLeft(f0, ctx.section.w), y: ctx.section.y + f0.y + f0.h + 8, text: `${Math.round(deg)}°` } });
+      setFeedback({ ...EMPTY, label: { x: ctx.section.x + frameLeft(f0, ctx.section.w), y: ctx.section.y + frameTop(f0, ctx.section.h) + f0.h + 8, text: `${Math.round(deg)}°` } });
     }, () => {});
   }, [store, run]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -273,7 +274,7 @@ export function labelOf(n: Node): string {
   const names: Record<Node['type'], string> = {
     section: 'Secção', container: 'Contentor', text: 'Texto', image: 'Imagem', decoration: 'Decoração', shape: 'Forma',
     button: 'Botão', divider: 'Divisor', spacer: 'Espaço', countdown: 'Contagem', map: 'Mapa', rsvp: 'Confirmação',
-    video: 'Vídeo', gallery: 'Galeria', icon: 'Ícone',
+    video: 'Vídeo', gallery: 'Galeria', icon: 'Ícone', lottie: 'Animação', guestbook: 'Felicitações',
   };
   return names[n.type];
 }

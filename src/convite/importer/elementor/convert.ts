@@ -1,0 +1,929 @@
+// Conversão de uma página do Elementor (JSON _elementor_data) num documento de convite.
+//
+// Princípios:
+//  - Fidelidade visual primeiro: cores e medidas convertidas para valores reais; as mais
+//    usadas viram tema no fim (tokenize), para a troca de tema funcionar.
+//  - Ids estáveis: cada nó usa o id do Elementor (reimportar dá os mesmos ids).
+//  - Nada inseguro passa: scripts e CSS dos widgets HTML ficam de fora (relatório).
+//  - Tudo o que não é convertido fica no relatório, para revisão.
+import type { Action, Animation, Breakpoint, Divider, Fill, Frame, InviteDoc, Node, NodeOf, Spacing, Style } from '../../documento/schema';
+import { BREAKPOINTS, BREAKPOINT_CANVAS, SCHEMA_VERSION } from '../../documento/schema';
+import { DEFAULT_THEME } from '../../documento/factory';
+import { parsePhpOrJson, type WordPressData, type WpPost } from '../wordpress';
+import { iconImageUrl, iconSvg, type ElementorIcon } from './icons';
+import {
+  color, dimensions, get, isYes, readKit, sliderPx, sliderToLength, textAlign, typography,
+  type Kit, type Settings,
+} from './values';
+
+export interface ElementorElement {
+  id: string;
+  elType: 'container' | 'section' | 'column' | 'widget';
+  widgetType?: string;
+  settings?: Settings;
+  elements?: ElementorElement[];
+}
+
+export interface ImportReport {
+  wpId: number;
+  slug: string;
+  titulo: string;
+  nos: number;
+  convertidos: Record<string, number>;
+  ignorados: Record<string, number>;
+  avisos: string[];
+  fontesPersonalizadas: string[];
+  musica?: string;
+}
+
+interface Ctx {
+  wp: WordPressData;
+  kit: Kit;
+  nodes: Record<string, Node>;
+  report: ImportReport;
+  music?: string;
+  sectionWidth: Record<Breakpoint, number>;
+  /** A converter o conteúdo do ecrã de abertura (os botões sem ligação passam a "Abrir o convite"). */
+  inCover?: boolean;
+}
+
+const JUSTIFY: Record<string, Style['justify']> = {
+  'flex-start': 'start', start: 'start', center: 'center', 'flex-end': 'end', end: 'end',
+  'space-between': 'space-between', 'space-around': 'space-around', 'space-evenly': 'space-evenly',
+};
+const ALIGN: Record<string, Style['align']> = { 'flex-start': 'start', start: 'start', center: 'center', 'flex-end': 'end', end: 'end', stretch: 'stretch' };
+const ALIGN_SELF: Record<string, Style['alignSelf']> = { 'flex-start': 'start', start: 'start', center: 'center', 'flex-end': 'end', end: 'end', stretch: 'stretch', left: 'start', right: 'end' };
+
+const bump = (m: Record<string, number>, k: string) => { m[k] = (m[k] ?? 0) + 1; };
+
+// ─── Estilos comuns ───────────────────────────────────────────────────────────
+
+type RStyle = Partial<Record<Breakpoint, Style>>;
+
+function merge(...parts: RStyle[]): NodeOf<'text'>['style'] {
+  const out: RStyle = {};
+  for (const p of parts) for (const bp of BREAKPOINTS) if (p[bp] && Object.keys(p[bp]!).length) out[bp] = { ...out[bp], ...p[bp] };
+  return { desktop: out.desktop ?? {}, ...(out.tablet ? { tablet: out.tablet } : {}), ...(out.mobile ? { mobile: out.mobile } : {}) };
+}
+
+function perBp(fn: (bp: Breakpoint) => Style | undefined): RStyle {
+  const out: RStyle = {};
+  for (const bp of BREAKPOINTS) {
+    const v = fn(bp);
+    if (v && Object.values(v).some((x) => x !== undefined)) out[bp] = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Style;
+  }
+  return out;
+}
+
+/** URL de uma imagem do Elementor ({url,id}), corrigindo endereços de ambientes antigos pelo id. */
+function imageUrl(v: unknown, ctx: Ctx): string | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const img = v as { url?: string; id?: number | string };
+  const id = Number(img.id);
+  if (id && ctx.wp.attachments.has(id)) return ctx.wp.attachments.get(id);
+  if (!img.url) return undefined;
+  const path = img.url.match(/\/wp-content\/uploads\/(.+)$/)?.[1];
+  if (path && ctx.wp.attachmentByPath.has(path)) return ctx.wp.attachments.get(ctx.wp.attachmentByPath.get(path)!);
+  return img.url.replace(/^http:\/\/(?!localhost)/, 'https://');
+}
+
+function imageSize(v: unknown, ctx: Ctx): { w: number; h: number } | undefined {
+  const id = Number((v as { id?: number } | undefined)?.id);
+  return id ? ctx.wp.attachmentSizes.get(id) : undefined;
+}
+
+/** Fundo (prefixo "background" ou "_background"). */
+function background(s: Settings, prefix: string, ctx: Ctx, bp: Breakpoint): Fill | undefined {
+  const type = s[`${prefix}_background`];
+  if (type === 'gradient') {
+    const a = color(s, `${prefix}_color`, ctx.kit) ?? 'transparent';
+    const b = color(s, `${prefix}_color_b`, ctx.kit) ?? 'transparent';
+    const at = (k: string, d: number) => Number((s[k] as { size?: number } | undefined)?.size ?? d);
+    if (bp !== 'desktop') return undefined;
+    return {
+      kind: 'gradient',
+      type: s[`${prefix}_gradient_type`] === 'radial' ? 'radial' : 'linear',
+      angle: at(`${prefix}_gradient_angle`, 180),
+      stops: [{ color: a, at: at(`${prefix}_color_stop`, 0) }, { color: b, at: at(`${prefix}_color_b_stop`, 100) }],
+    };
+  }
+  if (type === 'slideshow') {
+    if (bp !== 'desktop') return undefined;
+    const first = (s[`${prefix}_slideshow_gallery`] as unknown[] | undefined)?.[0];
+    const src = imageUrl(first, ctx);
+    return src ? { kind: 'image', src, size: 'cover', position: 'center center', repeat: false } : undefined;
+  }
+  if (type !== 'classic') return undefined;
+  const img = imageUrl(get(s, `${prefix}_image`, bp), ctx);
+  const col = color(s, `${prefix}_color`, ctx.kit, bp);
+  if (img) {
+    const size = get(s, `${prefix}_size`, bp) ?? s[`${prefix}_size`];
+    const pos = get(s, `${prefix}_position`, bp) ?? s[`${prefix}_position`];
+    return {
+      kind: 'image',
+      src: img,
+      size: size === 'contain' ? 'contain' : size === 'auto' ? 'auto' : 'cover',
+      position: typeof pos === 'string' && pos && pos !== 'initial' ? pos : 'center center',
+      repeat: (get(s, `${prefix}_repeat`, bp) ?? s[`${prefix}_repeat`]) === 'repeat',
+      fixed: s[`${prefix}_attachment`] === 'fixed' ? true : undefined,
+    };
+  }
+  if (col && bp === 'desktop') return { kind: 'color', color: col };
+  if (col) return { kind: 'color', color: col };
+  return undefined;
+}
+
+/** Sobreposição (cor ou degradê) por cima da imagem de fundo (background_overlay_*). */
+function withOverlay(fill: Fill | undefined, s: Settings, ctx: Ctx): Fill | undefined {
+  if (!fill || fill.kind !== 'image') return fill;
+  const op = Number((s.background_overlay_opacity as { size?: number } | undefined)?.size ?? 0.5);
+  if (s.background_overlay_background === 'gradient') {
+    const a = color(s, 'background_overlay_color', ctx.kit) ?? 'transparent';
+    const b = color(s, 'background_overlay_color_b', ctx.kit) ?? 'transparent';
+    const at = (k: string, d: number) => Number((s[k] as { size?: number } | undefined)?.size ?? d);
+    return {
+      ...fill,
+      overlayGradient: {
+        angle: at('background_overlay_gradient_angle', 180),
+        stops: [
+          { color: applyOpacity(a, op), at: at('background_overlay_color_stop', 0) },
+          { color: applyOpacity(b, op), at: at('background_overlay_color_b_stop', 100) },
+        ],
+      },
+    };
+  }
+  if (s.background_overlay_background !== 'classic') return fill;
+  const c = color(s, 'background_overlay_color', ctx.kit);
+  if (!c) return fill;
+  return { ...fill, overlay: applyOpacity(c, op) };
+}
+
+function applyOpacity(c: string, op: number): string {
+  const hex = c.match(/^#([0-9a-f]{6})([0-9a-f]{2})?$/i);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    const a = (hex[2] ? parseInt(hex[2], 16) / 255 : 1) * op;
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.round(a * 100) / 100})`;
+  }
+  const rgba = c.match(/^rgba?\(([^)]+)\)$/);
+  if (rgba) {
+    const [r, g, b, a = '1'] = rgba[1].split(',').map((x) => x.trim());
+    return `rgba(${r},${g},${b},${Math.round(Number(a) * op * 100) / 100})`;
+  }
+  return c;
+}
+
+function border(s: Settings, prefix: string, ctx: Ctx): Style['border'] | undefined {
+  const style = s[`${prefix}_border`];
+  if (!style || style === 'none') return undefined;
+  const w = dimensions(s[`${prefix}_width`]);
+  const width = w ? Math.max(0, ...w) : 1;
+  return { width, style: (['solid', 'dashed', 'dotted', 'double'].includes(String(style)) ? style : 'solid') as 'solid', color: color(s, `${prefix}_color`, ctx.kit) ?? '#000000' };
+}
+
+function shadow(s: Settings, key: string, _ctx?: Ctx): Style['shadow'] | undefined {
+  // o Elementor guarda o valor mesmo com a sombra desligada: só conta com o interruptor ativo
+  if (s[`${key}_type`] !== 'yes') return undefined;
+  const v = s[key] as { horizontal?: number; vertical?: number; blur?: number; spread?: number; color?: string } | undefined;
+  if (!v) return undefined;
+  return { x: Number(v.horizontal ?? 0), y: Number(v.vertical ?? 0), blur: Number(v.blur ?? 10), spread: Number(v.spread ?? 0), color: v.color ?? 'rgba(0,0,0,.15)' };
+}
+
+/** Separador "Avançado" dos widgets (prefixo "_") e dos contentores (sem prefixo). */
+function advanced(s: Settings, ctx: Ctx, isContainer: boolean): RStyle {
+  const p = isContainer ? '' : '_';
+  return perBp((bp) => {
+    const W = ctx.sectionWidth[bp];
+    const st: Style = {
+      margin: dimensions(get(s, `${p}margin`, bp), 16, W),
+      padding: isContainer ? undefined : dimensions(get(s, '_padding', bp), 16, W),
+      radius: (() => { const r = dimensions(get(s, isContainer ? 'border_radius' : '_border_radius', bp)); return r ? (r.every((x) => x === r[0]) ? r[0] : r) : undefined; })(),
+    };
+    // largura do widget dentro do contentor
+    if (!isContainer) {
+      const mode = get(s, '_element_width', bp);
+      if (mode === 'initial') st.width = sliderToLength(get(s, '_element_custom_width', bp)) ?? undefined;
+      else if (mode === 'auto') st.width = 'auto';
+      const self = get(s, '_flex_align_self', bp);
+      if (typeof self === 'string' && ALIGN_SELF[self]) st.alignSelf = ALIGN_SELF[self];
+      if (get(s, '_flex_size', bp) === 'grow') st.grow = 1;
+    }
+    if (bp === 'desktop') {
+      if (!isContainer) {
+        const bg = background(s, '_background', ctx, bp);
+        if (bg) st.background = bg;
+        st.border = border(s, '_border', ctx);
+        st.shadow = shadow(s, '_box_shadow_box_shadow', ctx);
+      }
+      const op = Number((s._opacity as { size?: number } | undefined)?.size);
+      if (op >= 0 && op < 1) st.opacity = op;
+    }
+    // o Elementor esconde só no aparelho indicado; no nosso modelo o tablet e o telemóvel
+    // herdam do computador, por isso grava-se o valor de cada um quando algum está escondido
+    if (s.hide_desktop || s.hide_tablet || s.hide_mobile) st.hidden = !!s[`hide_${bp}`];
+    return st;
+  });
+}
+
+const ENTRANCE: Record<string, Animation['entrance']> = {
+  fadeIn: 'fade', fadeInUp: 'fade-up', fadeInDown: 'fade-down', fadeInLeft: 'fade-right', fadeInRight: 'fade-left',
+  zoomIn: 'zoom', zoomInUp: 'zoom', zoomInDown: 'zoom', bounceIn: 'zoom', slideInUp: 'slide-up', slideInDown: 'fade-down',
+  slideInLeft: 'fade-right', slideInRight: 'fade-left', flipInX: 'flip', flipInY: 'flip', lightSpeedIn: 'fade-left', rollIn: 'fade-right',
+};
+
+function animation(s: Settings, isContainer: boolean): Animation | undefined {
+  const name = s[isContainer ? 'animation' : '_animation'];
+  if (typeof name !== 'string' || !name || name === 'none') return undefined;
+  const speed = s.animation_duration;
+  return {
+    entrance: ENTRANCE[name] ?? 'fade',
+    duration: speed === 'slow' ? 2000 : speed === 'fast' ? 750 : 1250,
+    delay: Number(s[isContainer ? 'animation_delay' : '_animation_delay'] ?? 0) || 0,
+  };
+}
+
+function linkAction(link: unknown): Action | undefined {
+  const url = (link as { url?: string } | undefined)?.url?.trim();
+  if (!url) return undefined;
+  if (url.startsWith('#')) return { kind: 'scroll', target: url.slice(1) };
+  return { kind: 'url', href: url, newTab: (link as { is_external?: unknown }).is_external === 'on' || (link as { is_external?: unknown }).is_external === 'true' || true };
+}
+
+// ─── Posição livre (absoluta/fixa) ────────────────────────────────────────────
+
+function freeFrames(s: Settings, isContainer: boolean, ctx: Ctx, size: { w?: number; h?: number }): NonNullable<Node['frame']> | null {
+  const p = isContainer ? '' : '_';
+  const pos = s[`${p}position`];
+  if (pos !== 'absolute' && pos !== 'fixed') return null;
+  const frames: Partial<Record<Breakpoint, Frame>> = {};
+  let prev: Frame | undefined;
+  for (const bp of BREAKPOINTS) {
+    const W = ctx.sectionWidth[bp];
+    const toPx = (v: unknown, base: number) => {
+      const sl = v as { unit?: string; size?: number | string } | undefined;
+      const n = Number(sl?.size);
+      if (sl?.size === '' || sl?.size === undefined || !Number.isFinite(n)) return undefined;
+      if (sl.unit === '%') return (n / 100) * base;
+      if (sl.unit === 'vw') return (n / 100) * W;
+      if (sl.unit === 'vh') return (n / 100) * 800;
+      return n;
+    };
+    const orientH = s[`${p}offset_orientation_h`] === 'end' ? 'end' : 'start';
+    const orientV = s[`${p}offset_orientation_v`] === 'end' ? 'end' : 'start';
+    const x = toPx(get(s, orientH === 'end' ? `${p}offset_x_end` : `${p}offset_x`, bp), W);
+    const y = toPx(get(s, orientV === 'end' ? `${p}offset_y_end` : `${p}offset_y`, bp), 800);
+    const wRaw = isContainer ? get(s, 'width', bp) : get(s, '_element_custom_width', bp);
+    let w = toPx(wRaw, W) ?? (bp === 'desktop' ? size.w : undefined);
+    const rot = Number((get(s, `${p}transform_rotateZ_effect`, bp) as { size?: number } | undefined)?.size);
+    if (x === undefined && y === undefined && w === undefined && !Number.isFinite(rot) && prev) continue;
+    w = w ?? prev?.w ?? 160;
+    const ratio = size.w && size.h ? size.h / size.w : prev ? prev.h / prev.w : 1;
+    const f: Frame = {
+      anchorX: orientH === 'end' ? 'right' : 'left',
+      ...(orientV === 'end' ? { anchorY: 'bottom' as const } : {}),
+      x: Math.round(x ?? prev?.x ?? 0),
+      y: Math.round(y ?? prev?.y ?? 0),
+      w: Math.round(w),
+      h: Math.round(size.h && !prev ? w * ratio : w * ratio),
+      rotation: Number.isFinite(rot) ? rot : prev?.rotation ?? 0,
+      z: Number(s[`${p}z_index`] ?? 1) || 1,
+      ...(isYes(s[`${p}transform_flipX_effect`]) ? { flipX: true } : {}),
+      ...(isYes(s[`${p}transform_flipY_effect`]) ? { flipY: true } : {}),
+    };
+    frames[bp] = f;
+    prev = f;
+  }
+  if (!frames.desktop) return null;
+  return frames as NonNullable<Node['frame']>;
+}
+
+// ─── Construção dos nós ───────────────────────────────────────────────────────
+
+function add<T extends Node>(ctx: Ctx, node: T): T {
+  // ids do Elementor podem repetir-se em páginas duplicadas à mão: garante unicidade
+  let id = node.id;
+  let i = 1;
+  while (ctx.nodes[id]) id = `${node.id}-${i++}`;
+  node.id = id;
+  ctx.nodes[id] = node;
+  return node;
+}
+
+function base<T extends Node['type']>(el: ElementorElement, type: T, parent: string | null, style: NodeOf<T>['style'], props: NodeOf<T>['props'], extra: Partial<Node> = {}): NodeOf<T> {
+  return { id: `e${el.id}`, type, parent, position: 'flow', style, props, ...extra } as unknown as NodeOf<T>;
+}
+
+/** Converte um elemento e os filhos. Devolve os ids criados (um widget pode dar vários). */
+function convertElement(el: ElementorElement, parent: string, ctx: Ctx, sectionId: string): string[] {
+  const s = el.settings ?? {};
+  if (el.elType === 'container' || el.elType === 'section' || el.elType === 'column') {
+    return [convertContainer(el, parent, ctx, sectionId)];
+  }
+  if (el.elType !== 'widget' || !el.widgetType) return [];
+  const created = convertWidget(el, s, parent, ctx, sectionId);
+  if (created.length) bump(ctx.report.convertidos, el.widgetType);
+  return created;
+}
+
+function containerLayout(s: Settings, ctx: Ctx, top: boolean): RStyle {
+  const kitPad = dimensions(ctx.kit.raw.container_padding) ?? [10, 10, 10, 10];
+  return perBp((bp) => {
+    const dir = get(s, 'flex_direction', bp);
+    const gap = get(s, 'flex_gap', bp) as { size?: number | string; column?: string; row?: string; unit?: string } | undefined;
+    const gapPx = gap ? Number(gap.size !== '' && gap.size !== undefined ? gap.size : gap.row ?? gap.column) : NaN;
+    const justify = get(s, 'flex_justify_content', bp);
+    const align = get(s, 'flex_align_items', bp);
+    const wrap = get(s, 'flex_wrap', bp);
+    const minH = sliderToLength(get(s, 'min_height', bp));
+    const pad = dimensions(get(s, 'padding', bp), 16, ctx.sectionWidth[bp]);
+    const st: Style = {
+      direction: dir === 'row' || dir === 'column' || dir === 'row-reverse' || dir === 'column-reverse' ? dir : bp === 'desktop' ? 'column' : undefined,
+      justify: typeof justify === 'string' ? JUSTIFY[justify] : undefined,
+      align: typeof align === 'string' ? ALIGN[align] : undefined,
+      gap: Number.isFinite(gapPx) ? gapPx : bp === 'desktop' ? Number((ctx.kit.raw.space_between_widgets as { size?: number } | undefined)?.size ?? 20) : undefined,
+      // regra do Elementor: no telemóvel as linhas quebram (e os contentores ocupam 100%)
+      // salvo indicação em contrário — é assim que os cartões lado a lado ficam empilhados
+      wrap: wrap === 'wrap' ? true : wrap === 'nowrap' ? false : bp === 'mobile' ? true : undefined,
+      minHeight: minH,
+      padding: pad ?? (bp === 'desktop' ? kitPad : undefined),
+    };
+    if (!top) {
+      const cw = s.content_width;
+      const width = sliderToLength(get(s, 'width', bp));
+      st.width = width ?? (bp === 'desktop' ? '100%' : undefined);
+      if (cw === 'boxed') st.maxWidth = sliderToLength(get(s, 'boxed_width', bp));
+    } else if (s.content_width !== 'full') {
+      st.maxWidth = sliderToLength(get(s, 'boxed_width', bp));
+    }
+    return st;
+  });
+}
+
+function convertContainer(el: ElementorElement, parent: string | null, ctx: Ctx, sectionId: string | null): string {
+  const s = el.settings ?? {};
+  const top = parent === null;
+  const fill = perBp((bp) => ({ background: withOverlay(background(s, 'background', ctx, bp), s, ctx) }));
+  const look: RStyle = { desktop: { border: border(s, 'border', ctx), shadow: shadow(s, 'box_shadow_box_shadow', ctx), overflow: s.overflow === 'hidden' ? 'hidden' : undefined } };
+  const style = merge(containerLayout(s, ctx, top), fill, look, advanced(s, ctx, true));
+  for (const bp of BREAKPOINTS) if (style[bp]) style[bp] = Object.fromEntries(Object.entries(style[bp]!).filter(([, v]) => v !== undefined)) as Style;
+
+  // contentor de topo fixo que ocupa o ecrã inteiro = ecrã de abertura (o script do convite
+  // escondia-o ao carregar no botão). Outros contentores fixos (ex.: botão de música) não.
+  const vh = (v: unknown) => { const sl = v as { unit?: string; size?: number } | undefined; return sl?.unit === 'vh' ? Number(sl.size) : 0; };
+  const cover = top && s.position === 'fixed' && Math.max(vh(s.min_height), vh(s.min_height_mobile)) >= 80;
+  if (cover) {
+    style.desktop = { ...style.desktop, minHeight: style.desktop.minHeight ?? '100vh' };
+    ctx.inCover = true;
+  }
+  const dividers = readDividers(s, ctx);
+  // contentor fixo que não é capa (ex.: barra de navegação): fica preso em cima ou em baixo
+  const pct = (v: unknown) => { const sl = v as { unit?: string; size?: number | string } | undefined; return sl?.unit === '%' && sl.size !== '' ? Number(sl.size) : NaN; };
+  const yPct = Math.max(...['_offset_y', '_offset_y_tablet', '_offset_y_mobile', 'offset_y', 'offset_y_mobile'].map((k) => pct(s[k])).filter(Number.isFinite), -Infinity);
+  const pinned = top && s.position === 'fixed' && !cover
+    ? (s._offset_orientation_v === 'end' || (Number.isFinite(yPct) && yPct > 50) ? 'bottom' : 'top')
+    : undefined;
+  if (dividers || pinned) {
+    // os recortes saem para fora do contentor: precisa de posição relativa (já tem) e de esconder o excesso
+    style.desktop = { ...style.desktop, ...(dividers ? { overflow: 'hidden' as const } : {}) };
+  }
+  const node = top
+    ? add(ctx, base(el, 'section', null, style, {
+        contentWidth: s.content_width === 'full' ? 'full' : 'boxed',
+        anchor: typeof s._element_id === 'string' && s._element_id ? s._element_id : undefined,
+        ...(cover ? { cover: true } : {}),
+        ...(pinned ? { pinned } : {}),
+        ...(dividers ? { dividers } : {}),
+      }, { children: [] } as Partial<Node>))
+    : add(ctx, base(el, 'container', parent, style, dividers ? { dividers } : {}, { children: [] } as Partial<Node>));
+  const anim = animation(s, true);
+  if (anim) node.animation = anim;
+  if (!top) {
+    const frames = freeFrames(s, true, ctx, {});
+    if (frames && sectionId) {
+      node.position = 'free';
+      node.frame = frames;
+      node.parent = sectionId;
+      ctx.report.avisos.push(`contentor ${el.id} com posição absoluta: posição aproximada`);
+    }
+  }
+  const secId = top ? node.id : sectionId!;
+  const children: string[] = [];
+  for (const child of el.elements ?? []) {
+    for (const id of convertElement(child, node.id, ctx, secId)) {
+      const n = ctx.nodes[id];
+      // elementos livres ficam sempre na secção (as posições são relativas a ela)
+      if (n.position === 'free' && node.id !== secId) {
+        n.parent = secId;
+        (ctx.nodes[secId] as NodeOf<'section'>).children.push(id);
+      } else children.push(id);
+    }
+  }
+  (node as NodeOf<'container'>).children.push(...children);
+  if (cover) ctx.inCover = false;
+  return node.id;
+}
+
+function textStyle(s: Settings, ctx: Ctx, prefix: string, colorKey: string, alignKey: string): RStyle {
+  const typo = typography(s, prefix, ctx.kit);
+  const col = perBp((bp) => ({ color: color(s, colorKey, ctx.kit, bp), textAlign: textAlign(s, alignKey, bp) }));
+  const ts = s.text_shadow_text_shadow as { horizontal?: number; vertical?: number; blur?: number; color?: string } | undefined;
+  const shadowSt: RStyle = s.text_shadow_text_shadow_type === 'yes' && ts
+    ? { desktop: { textShadow: { x: Number(ts.horizontal ?? 0), y: Number(ts.vertical ?? 0), blur: Number(ts.blur ?? 10), spread: 0, color: ts.color ?? 'rgba(0,0,0,.3)' } } }
+    : {};
+  return { ...mergeR(typo, col, shadowSt) };
+}
+
+function mergeR(...parts: RStyle[]): RStyle {
+  const out: RStyle = {};
+  for (const p of parts) for (const bp of BREAKPOINTS) if (p[bp]) out[bp] = { ...out[bp], ...p[bp] };
+  return out;
+}
+
+function withFree<T extends Node>(node: T, s: Settings, ctx: Ctx, size: { w?: number; h?: number }, sectionId: string): T {
+  const frames = freeFrames(s, false, ctx, size);
+  if (frames) {
+    node.position = 'free';
+    node.frame = frames;
+    node.parent = sectionId;
+    // largura/margens do fluxo não se aplicam a um elemento livre
+    for (const bp of BREAKPOINTS) {
+      const st = node.style[bp];
+      if (st) { delete st.width; delete st.margin; delete st.alignSelf; }
+    }
+  }
+  return node;
+}
+
+function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: Ctx, sectionId: string): string[] {
+  const adv = advanced(s, ctx, false);
+  const anim = animation(s, false);
+  const finish = <T extends Node>(n: T, size: { w?: number; h?: number } = {}): string[] => {
+    if (anim) n.animation = anim;
+    withFree(n, s, ctx, size, sectionId);
+    add(ctx, n);
+    return [n.id];
+  };
+
+  switch (el.widgetType) {
+    case 'heading':
+    case 'elementskit-heading':
+    case 'animated-headline': {
+      const tagRaw = String(s.header_size ?? 'h2');
+      const tag = (['h1', 'h2', 'h3', 'h4'].includes(tagRaw) ? tagRaw : tagRaw === 'p' || tagRaw === 'span' ? 'p' : tagRaw.startsWith('h') ? 'h4' : 'div') as 'h1';
+      const title = String(s.title ?? s.ekit_heading_title ?? [s.before_text, s.highlighted_text ?? s.rotating_text, s.after_text].filter(Boolean).join(' ') ?? '');
+      return finish(base(el, 'text', parent, merge(textStyle(s, ctx, 'typography', 'title_color', 'align'), adv), { html: title.replace(/\n/g, '<br>'), tag }));
+    }
+    case 'text-editor':
+      return finish(base(el, 'text', parent, merge(textStyle(s, ctx, 'typography', 'text_color', 'align'), adv), { html: String(s.editor ?? ''), tag: 'div' }));
+    case 'blockquote': {
+      const html = `<p><em>“${escapeHtml(String(s.blockquote_content ?? ''))}”</em></p>${s.author_name ? `<p>— ${escapeHtml(String(s.author_name))}</p>` : ''}`;
+      return finish(base(el, 'text', parent, merge(textStyle(s, ctx, 'content_typography', 'content_text_color', 'alignment'), adv), { html, tag: 'div' }));
+    }
+    case 'image': {
+      const src = imageUrl(s.image, ctx) ?? '';
+      const size = imageSize(s.image, ctx);
+      const st = mergeR(
+        perBp((bp) => ({
+          width: sliderToLength(get(s, 'width', bp)),
+          maxWidth: sliderToLength(get(s, 'space', bp)),
+          height: sliderToLength(get(s, 'height', bp)),
+          objectFit: get(s, 'object-fit', bp) === 'contain' ? 'contain' : get(s, 'object-fit', bp) === 'cover' ? 'cover' : undefined,
+          alignSelf: (() => { const a = get(s, 'align', bp); return typeof a === 'string' ? ALIGN_SELF[a] : undefined; })(),
+          radius: (() => { const r = dimensions(get(s, 'image_border_radius', bp)); return r ? (r.every((x) => x === r[0]) ? r[0] : r) : undefined; })(),
+          opacity: bp === 'desktop' ? (() => { const o = Number((s.opacity as { size?: number } | undefined)?.size); return o >= 0 && o < 1 ? o : undefined; })() : undefined,
+        })),
+        { desktop: { border: border(s, 'image_border', ctx) } },
+        adv,
+      );
+      const action = s.link_to === 'custom' ? linkAction(s.link) : undefined;
+      const isFree = s._position === 'absolute' || s._position === 'fixed';
+      // imagens soltas por cima do conteúdo (flores, ramos...) são decorações
+      if (isFree) {
+        const w = sliderPx(s._element_custom_width) ?? sliderPx(s.width) ?? size?.w ?? 200;
+        return finish(base(el, 'decoration', parent, merge(st), { src }), { w, h: size ? (w * size.h) / size.w : w });
+      }
+      return finish(base(el, 'image', parent, merge(st), { src, alt: String((s.image as { alt?: string } | undefined)?.alt ?? ''), mask: 'none', ...(action ? { action } : {}) }));
+    }
+    case 'button':
+    case 'elementskit-button':
+    case 'elementskit-creative-button': {
+      const label = String(s.text ?? s.ekit_btn_text ?? 'Botão');
+      const kitBg = color(ctx.kit.raw, 'button_background_color', ctx.kit);
+      const bg = s.background_background === 'gradient'
+        ? background(s, 'background', ctx, 'desktop')
+        : (() => { const c = color(s, 'background_color', ctx.kit) ?? kitBg; return c ? ({ kind: 'color', color: c } as Fill) : undefined; })();
+      const st = mergeR(
+        kitButton(ctx),
+        typography(s, 'typography', ctx.kit),
+        perBp((bp) => ({
+          color: color(s, 'button_text_color', ctx.kit, bp),
+          padding: dimensions(get(s, 'text_padding', bp)),
+          radius: (() => { const r = dimensions(get(s, 'border_radius', bp)); return r ? (r.every((x) => x === r[0]) ? r[0] : r) : undefined; })(),
+          alignSelf: (() => { const a = get(s, 'align', bp); return a === 'justify' ? 'stretch' : typeof a === 'string' ? ALIGN_SELF[a] : undefined; })(),
+        })),
+        { desktop: { background: bg, border: border(s, 'border', ctx), shadow: shadow(s, 'button_box_shadow_box_shadow', ctx) } },
+        wrapperPaddingAsMargin(adv),
+      );
+      const action = linkAction(s.link) ?? (ctx.inCover ? ({ kind: 'open' } as Action) : ({ kind: 'none' } as Action));
+      return finish(base(el, 'button', parent, merge(st), { label, action }));
+    }
+    case 'divider': {
+      const look = String(s.style ?? 'solid');
+      const variant = look === 'double' ? 'double' : look === 'dotted' ? 'dots' : 'line';
+      const st = mergeR(
+        perBp((bp) => ({
+          width: sliderToLength(get(s, 'width', bp)),
+          padding: (() => { const g = sliderPx(get(s, 'gap', bp)); return g !== undefined ? ([g, 0, g, 0] as Spacing) : undefined; })(),
+          alignSelf: (() => { const a = get(s, 'align', bp); return typeof a === 'string' ? ALIGN_SELF[a] : undefined; })(),
+        })),
+        { desktop: { color: color(s, 'color', ctx.kit) } },
+        adv,
+      );
+      return finish(base(el, 'divider', parent, merge(st), { variant }));
+    }
+    case 'spacer': {
+      const st = mergeR(perBp((bp) => ({ height: sliderPx(get(s, 'space', bp)) })), adv);
+      if (!st.desktop?.height) st.desktop = { ...st.desktop, height: 50 };
+      return finish(base(el, 'spacer', parent, merge(st), {}));
+    }
+    case 'icon': {
+      const icon = s.selected_icon as ElementorIcon | undefined;
+      const sizeR = perBp((bp) => { const v = sliderPx(get(s, 'size', bp)); return { width: v, height: v }; });
+      const st = mergeR(sizeR, { desktop: { color: color(s, 'primary_color', ctx.kit) } }, adv);
+      // botão de música fixo no ecrã: substituído pelo leitor de música do convite
+      if (s._position === 'fixed') { bump(ctx.report.ignorados, 'icon (botão fixo de música)'); return []; }
+      const img = iconImageUrl(icon);
+      const px = sliderPx(s.size) ?? 50;
+      if (img) return finish(base(el, 'image', parent, merge(st), { src: img, alt: '', mask: 'none' }), { w: px, h: px });
+      const svg = iconSvg(icon);
+      if (!svg) { bump(ctx.report.ignorados, `icon (${String(icon?.value ?? 'vazio')})`); return []; }
+      if (!st.desktop?.width) st.desktop = { ...st.desktop, width: px, height: px };
+      return finish(base(el, 'icon', parent, merge(st), { svg, ...(linkAction(s.link) ? { action: linkAction(s.link) } : {}) }), { w: px, h: px });
+    }
+    case 'icon-box':
+    case 'elementskit-image-box':
+    case 'call-to-action':
+      return convertBox(el, s, parent, ctx, adv, anim);
+    case 'social-icons':
+    case 'elementskit-social-media': {
+      const list = (s.social_icon_list as Settings[] | undefined) ?? [];
+      const box = add(ctx, base(el, 'container', parent, merge({ desktop: { direction: 'row', justify: 'center', gap: Number((s.icon_spacing as { size?: number } | undefined)?.size ?? 12), width: 'auto', padding: [0, 0, 0, 0] } }, adv), {}, { children: [] } as Partial<Node>));
+      const sizePx = sliderPx(s.icon_size) ?? 22;
+      const iconColor = color(s, 'icon_primary_color', ctx.kit) ?? color(s, 'icon_color', ctx.kit);
+      list.forEach((item, i) => {
+        const svg = iconSvg(item.social_icon as ElementorIcon);
+        if (!svg) return;
+        const n = add(ctx, base({ ...el, id: `${el.id}-${i}` }, 'icon', box.id, { desktop: { width: sizePx, height: sizePx, ...(iconColor ? { color: iconColor } : {}) } }, { svg, ...(linkAction(item.link) ? { action: linkAction(item.link) } : {}) }));
+        (box as NodeOf<'container'>).children.push(n.id);
+      });
+      return [box.id];
+    }
+    case 'countdown': {
+      const st = mergeR(
+        typography(s, 'digits_typography', ctx.kit),
+        perBp((bp) => ({ gap: sliderPx(get(s, 'box_spacing', bp)) })),
+        { desktop: { color: color(s, 'digits_color', ctx.kit) } },
+        adv,
+      );
+      const boxed = !!(s.box_background_color || s.box_border_border);
+      const labels = s.show_labels === '' ? { days: '', hours: '', minutes: '', seconds: '' } : {
+        days: String(s.label_days || 'Dias'), hours: String(s.label_hours || 'Horas'), minutes: String(s.label_minutes || 'Minutos'), seconds: String(s.label_seconds || 'Segundos'),
+      };
+      return finish(base(el, 'countdown', parent, merge(st), {
+        target: 'evento', // nos templates a contagem segue a data do evento de quem os usa
+        show: { days: s.show_days !== '', hours: s.show_hours !== '', minutes: s.show_minutes !== '', seconds: s.show_seconds !== '' },
+        labels, variant: boxed ? 'boxes' : 'minimal', finishedText: String(s.message_after_expire ?? ''),
+      }));
+    }
+    case 'gallery':
+    case 'image-gallery':
+    case 'image-carousel':
+    case 'media-carousel':
+    case 'slides':
+    case 'elementskit-gallery': {
+      const raw = (s.gallery ?? s.wp_gallery ?? s.carousel ?? s.slides ?? []) as Settings[];
+      const images = raw.map((g) => ({ src: imageUrl(g.image ?? g.background_image ?? g, ctx) ?? '', alt: '' })).filter((g) => g.src);
+      const carousel = el.widgetType !== 'gallery' && el.widgetType !== 'image-gallery' && el.widgetType !== 'elementskit-gallery';
+      const cols = Number(s.columns ?? s.gallery_columns ?? 3) || 3;
+      const st = mergeR(perBp((bp) => ({ gap: sliderPx(get(s, 'image_spacing_custom', bp) ?? get(s, 'gap', bp)) })), { desktop: { width: '100%' } }, adv);
+      return finish(base(el, 'gallery', parent, merge(st), { source: 'custom', images, layout: carousel ? 'carousel' : 'grid', columns: Math.min(6, Math.max(1, cols)) }));
+    }
+    case 'video': {
+      const type = String(s.video_type ?? 'youtube');
+      const url = String(type === 'hosted' ? (s.hosted_url as { url?: string } | undefined)?.url ?? '' : s[`${type}_url`] ?? s.youtube_url ?? '');
+      return finish(base(el, 'video', parent, merge({ desktop: { width: '100%', aspectRatio: '16 / 9' } }, adv), {
+        url, autoplay: isYes(s.autoplay), muted: isYes(s.mute), loop: isYes(s.loop), controls: s.controls !== '',
+      }));
+    }
+    case 'lottie':
+    case 'elementskit-lottie': {
+      const src = imageUrl(s.source_json, ctx) ?? (s.source_external_url as { url?: string } | undefined)?.url ?? '';
+      if (!src) { bump(ctx.report.ignorados, 'lottie (sem ficheiro)'); return []; }
+      const st = mergeR(perBp((bp) => ({ width: sliderToLength(get(s, 'width', bp)) })), { desktop: { aspectRatio: '1 / 1' } }, adv);
+      if (!st.desktop?.width) st.desktop = { ...st.desktop, width: 120 };
+      const w = sliderPx(s.width) ?? 120;
+      return finish(base(el, 'lottie', parent, merge(st), { src, loop: s.loop !== '', speed: 1 }), { w, h: w });
+    }
+    case 'pp-formidable-forms':
+    case 'formidable':
+    case 'form': {
+      // o formulário do convite antigo era o das felicitações: passa a ser o bloco nativo
+      return finish(base(el, 'guestbook', parent, merge({ desktop: { width: '100%', maxWidth: 560 } }, adv), {
+        title: '', buttonLabel: 'Enviar felicitação', showMessages: true,
+      }));
+    }
+    case 'eael-post-grid':
+      bump(ctx.report.ignorados, 'eael-post-grid (lista de felicitações: incluída no bloco Felicitações)');
+      return [];
+    case 'nested-accordion':
+    case 'nested-tabs':
+    case 'nested-carousel': {
+      // conteúdo aberto num contentor (o acordeão nativo fica para depois)
+      const children = el.elements ?? [];
+      const meaningful = children.flatMap((c) => c.elements ?? []).some((g) => g.widgetType !== 'eael-post-grid');
+      if (!meaningful) { bump(ctx.report.ignorados, `${el.widgetType} (só com a lista de felicitações)`); return []; }
+      ctx.report.avisos.push(`${el.widgetType} ${el.id}: conteúdo mostrado aberto`);
+      const box = add(ctx, base(el, 'container', parent, merge({ desktop: { direction: 'column', gap: 16, width: '100%', padding: [0, 0, 0, 0] } }, adv), {}, { children: [] } as Partial<Node>));
+      for (const c of children) for (const id of convertElement(c, box.id, ctx, sectionId)) {
+        if (ctx.nodes[id].position === 'free') { ctx.nodes[id].parent = sectionId; (ctx.nodes[sectionId] as NodeOf<'section'>).children.push(id); }
+        else (box as NodeOf<'container'>).children.push(id);
+      }
+      return [box.id];
+    }
+    case 'html':
+      return convertHtml(el, s, parent, ctx, adv);
+    case 'shortcode':
+      bump(ctx.report.ignorados, `shortcode ${String(s.shortcode ?? '').slice(0, 30)}`);
+      return [];
+    default:
+      bump(ctx.report.ignorados, `widget ${el.widgetType}`);
+      return [];
+  }
+}
+
+/**
+ * No Elementor o "padding" do separador Avançado é do invólucro do widget, não do botão.
+ * Num botão o nosso padding é o interior, por isso esse espaçamento passa a margem.
+ */
+function wrapperPaddingAsMargin(adv: RStyle): RStyle {
+  const out: RStyle = {};
+  for (const bp of BREAKPOINTS) {
+    const st = adv[bp];
+    if (!st) continue;
+    const { padding, ...rest } = st;
+    out[bp] = padding && padding.some((v) => v)
+      ? { ...rest, margin: (rest.margin ?? [0, 0, 0, 0]).map((m, i) => m + padding[i]) as Spacing }
+      : rest;
+  }
+  return out;
+}
+
+const DIVIDER_SHAPES: Record<string, Divider['shape']> = {
+  curve: 'curve', 'curve-asymmetrical': 'curve-asymmetrical', 'waves-pattern': 'waves', waves: 'waves', 'wave-brush': 'waves',
+  tilt: 'tilt', 'opacity-tilt': 'tilt', triangle: 'triangle', 'triangle-asymmetrical': 'triangle', arrow: 'triangle', zigzag: 'zigzag',
+  'opacity-fan': 'curve', mountains: 'waves', clouds: 'waves', book: 'curve', split: 'triangle', pyramids: 'triangle',
+};
+
+/** Recortes do Elementor (shape_divider_top/bottom) → recortes nativos. */
+function readDividers(s: Settings, ctx: Ctx): { top?: Divider; bottom?: Divider } | undefined {
+  const one = (edge: 'top' | 'bottom'): Divider | undefined => {
+    const shape = s[`shape_divider_${edge}`];
+    if (typeof shape !== 'string' || !shape) return undefined;
+    const mapped = DIVIDER_SHAPES[shape];
+    if (!mapped) { bump(ctx.report.ignorados, `recorte ${shape}`); return undefined; }
+    const clamp = (v: number) => Math.min(600, Math.max(0, Math.round(v)));
+    const h = sliderPx(s[`shape_divider_${edge}_height`]) ?? 60;
+    const ht = sliderPx(s[`shape_divider_${edge}_height_tablet`]);
+    const hm = sliderPx(s[`shape_divider_${edge}_height_mobile`]);
+    const w = Number((s[`shape_divider_${edge}_width`] as { size?: number } | undefined)?.size) || 100;
+    return {
+      shape: mapped,
+      color: color(s, `shape_divider_${edge}_color`, ctx.kit) ?? '#ffffff', // branco é o valor por omissão do Elementor
+      height: clamp(h),
+      ...(ht !== undefined ? { heightTablet: clamp(ht) } : {}),
+      ...(hm !== undefined ? { heightMobile: clamp(hm) } : {}),
+      width: Math.min(300, Math.max(100, w)),
+      ...(isYes(s[`shape_divider_${edge}_flip`]) ? { flip: true } : {}),
+      ...(isYes(s[`shape_divider_${edge}_negative`]) ? { negative: true } : {}),
+      ...(isYes(s[`shape_divider_${edge}_above_content`]) ? { front: true } : {}),
+    };
+  };
+  const top = one('top');
+  const bottom = one('bottom');
+  return top || bottom ? { ...(top ? { top } : {}), ...(bottom ? { bottom } : {}) } : undefined;
+}
+
+/** Estilos de botão definidos no tema global do Elementor (kit), base de todos os botões. */
+function kitButton(ctx: Ctx): RStyle {
+  const k = ctx.kit.raw;
+  const pad = dimensions(k.button_padding) ?? [12, 24, 12, 24];
+  const r = dimensions(k.button_border_radius);
+  return mergeR(
+    typography(k, 'button_typography', ctx.kit),
+    { desktop: { padding: pad, color: color(k, 'button_text_color', ctx.kit), radius: r ? r[0] : undefined, border: border(k, 'button_border', ctx), fontSize: 15 } },
+  );
+}
+
+/** Caixa de ícone / imagem / chamada à ação → contentor com ícone, título, texto e botão. */
+function convertBox(el: ElementorElement, s: Settings, parent: string, ctx: Ctx, adv: RStyle, anim?: Animation): string[] {
+  const pos = String(s.position ?? 'top');
+  const align = textAlign(s, 'text_align', 'desktop') ?? textAlign(s, 'alignment', 'desktop') ?? 'center';
+  const box = add(ctx, base(el, 'container', parent, merge({
+    desktop: { direction: pos === 'left' || pos === 'right' ? 'row' : 'column', gap: sliderPx(s.icon_space) ?? 12, align: align === 'left' ? 'start' : align === 'right' ? 'end' : 'center', padding: [0, 0, 0, 0], width: '100%' },
+  }, adv, el.widgetType === 'call-to-action' ? { desktop: { background: background(s, 'bg', ctx, 'desktop') ?? (imageUrl(s.bg_image, ctx) ? { kind: 'image', src: imageUrl(s.bg_image, ctx)!, size: 'cover', position: 'center center', repeat: false } : undefined), padding: [32, 24, 32, 24] } } : {}), {}, { children: [] } as Partial<Node>));
+  if (anim) box.animation = anim;
+  const kids = (box as NodeOf<'container'>).children;
+  const link = linkAction(s.link);
+
+  const svg = iconSvg(s.selected_icon as ElementorIcon);
+  const img = imageUrl(s.image, ctx);
+  if (svg) {
+    const px = sliderPx(s.icon_size) ?? 40;
+    kids.push(add(ctx, base({ ...el, id: `${el.id}-i` }, 'icon', box.id, { desktop: { width: px, height: px, color: color(s, 'primary_color', ctx.kit) ?? color(s, 'icon_primary_color', ctx.kit) } }, { svg, ...(link ? { action: link } : {}) })).id);
+  } else if (img) {
+    kids.push(add(ctx, base({ ...el, id: `${el.id}-i` }, 'image', box.id, { desktop: { width: sliderToLength(s.image_size) ?? 120 } }, { src: img, alt: '', mask: 'none' })).id);
+  }
+  const titleText = s.title_text ?? s.title ?? s.ekit_image_box_title_text;
+  if (titleText) {
+    kids.push(add(ctx, base({ ...el, id: `${el.id}-t` }, 'text', box.id, merge(textStyle(s, ctx, 'title_typography', 'title_color', 'text_align')), { html: String(titleText), tag: 'h3' })).id);
+  }
+  const desc = s.description_text ?? s.description ?? s.ekit_image_box_description_text;
+  if (desc) {
+    kids.push(add(ctx, base({ ...el, id: `${el.id}-d` }, 'text', box.id, merge(textStyle(s, ctx, 'description_typography', 'description_color', 'text_align')), { html: String(desc), tag: 'p' })).id);
+  }
+  if (s.button) {
+    kids.push(add(ctx, base({ ...el, id: `${el.id}-b` }, 'button', box.id, merge(typography(s, 'button_typography', ctx.kit), { desktop: { color: color(s, 'button_text_color', ctx.kit), background: (() => { const c = color(s, 'button_background_color', ctx.kit); return c ? ({ kind: 'color', color: c } as Fill) : undefined; })(), padding: [12, 28, 12, 28], radius: 999 } }), { label: String(s.button), action: link ?? { kind: 'none' } })).id);
+  }
+  return [box.id];
+}
+
+/** Widget HTML: só a música e SVGs passam; scripts e estilos ficam de fora. */
+function convertHtml(el: ElementorElement, s: Settings, parent: string, ctx: Ctx, adv: RStyle): string[] {
+  const html = String(s.html ?? '');
+  const audio = html.match(/<audio[^>]*\ssrc=["']([^"']+)["']/i)?.[1] ?? html.match(/<source[^>]*\ssrc=["']([^"']+\.(?:mp3|m4a|ogg|wav))["']/i)?.[1];
+  if (audio) {
+    ctx.music = audio.replace(/^http:\/\//, 'https://');
+    bump(ctx.report.convertidos, 'html (música de fundo)');
+    return [];
+  }
+  const svg = html.match(/<svg[\s\S]*<\/svg>/i)?.[0];
+  if (svg && !/<script/i.test(html)) {
+    const n = base(el, 'decoration', parent, merge({ desktop: { width: 120, height: 120 } }, adv), { svg });
+    add(ctx, n);
+    bump(ctx.report.convertidos, 'html (svg)');
+    return [n.id];
+  }
+  // "Bem-vindo/a <nome do convidado>" preenchido por script a partir do token → variável nativa
+  if (/guestName|verificar-convite/i.test(html) && !/confirmar-presenca/i.test(html)) {
+    const welcome = html.match(/<p[^>]*guestNameWelcome[^>]*>([^<]*)</i)?.[1]?.trim() || 'Bem-vindo/a';
+    const n = base(el, 'text', parent, merge({ desktop: { textAlign: 'center', color: '#ffffff', fontSize: 20, lineHeight: 1.4 } }, adv), { html: `${escapeHtml(welcome)}<br><strong>{{convidado.nome}}</strong>`, tag: 'p' });
+    add(ctx, n);
+    bump(ctx.report.convertidos, 'html (nome do convidado)');
+    return [n.id];
+  }
+  if (/confirm|presen|rsvp/i.test(html)) {
+    const n = base(el, 'rsvp', parent, merge({ desktop: { width: '100%', maxWidth: 520 } }, adv), { variant: 'card', title: 'Confirme a sua presença' });
+    add(ctx, n);
+    bump(ctx.report.convertidos, 'html (confirmação de presença)');
+    return [n.id];
+  }
+  bump(ctx.report.ignorados, `html (${/<script/i.test(html) ? 'script' : /<style/i.test(html) ? 'css' : 'outro'})`);
+  return [];
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// ─── Tema e fontes ────────────────────────────────────────────────────────────
+
+const SCRIPT_FONT = /script|vibes|signature|brush|hand|calligraph|parisienne|allura|sacramento|tangerine|italianno|pinyon|satisfy|dancing|alex|lovelyn|whisper|brunella|santoshi|seasons|cheri/i;
+
+/** Tema a partir do que a página usa: as cores e fontes mais frequentes. */
+function deriveTheme(nodes: Record<string, Node>, kit: Kit): InviteDoc['theme'] {
+  const count = (m: Map<string, number>, k: string | undefined, w = 1) => { if (k) m.set(k, (m.get(k) ?? 0) + w); };
+  const headColors = new Map<string, number>();
+  const bodyColors = new Map<string, number>();
+  const bgColors = new Map<string, number>();
+  const headFonts = new Map<string, number>();
+  const bodyFonts = new Map<string, number>();
+  const scriptFonts = new Map<string, number>();
+  for (const n of Object.values(nodes)) {
+    const st = n.style.desktop;
+    if (n.type === 'text') {
+      const isHeading = n.props.tag !== 'div' && n.props.tag !== 'p';
+      count(isHeading ? headColors : bodyColors, st.color);
+      if (st.fontFamily) count(SCRIPT_FONT.test(st.fontFamily) ? scriptFonts : isHeading ? headFonts : bodyFonts, st.fontFamily, isHeading ? 2 : 1);
+    }
+    if ((n.type === 'section' || n.type === 'container') && st.background?.kind === 'color') count(bgColors, st.background.color);
+  }
+  const top = (m: Map<string, number>, fallback: string) => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? fallback;
+  const kitColor = (id: string, d: string) => kit.colors.get(id) ?? d;
+  return {
+    colors: {
+      primary: top(headColors, kitColor('primary', DEFAULT_THEME.colors.primary)),
+      secondary: [...bgColors.keys()].find((c) => !/^#?f/i.test(c.replace('#', ''))) ?? kitColor('secondary', DEFAULT_THEME.colors.secondary),
+      accent: kitColor('accent', DEFAULT_THEME.colors.accent),
+      text: top(bodyColors, kitColor('text', DEFAULT_THEME.colors.text)),
+      muted: DEFAULT_THEME.colors.muted,
+      background: top(bgColors, '#ffffff'),
+    },
+    fonts: {
+      heading: top(headFonts, DEFAULT_THEME.fonts.heading),
+      body: top(bodyFonts, DEFAULT_THEME.fonts.body),
+      script: top(scriptFonts, DEFAULT_THEME.fonts.script),
+    },
+  };
+}
+
+/** Troca os valores iguais aos do tema pelos tokens ($primary, $heading...) para a troca de tema funcionar. */
+function tokenize(nodes: Record<string, Node>, theme: InviteDoc['theme']) {
+  const colorTok = new Map(Object.entries(theme.colors).map(([k, v]) => [v.toLowerCase(), `$${k}`]));
+  const fontTok = new Map([[theme.fonts.heading, '$heading'], [theme.fonts.body, '$body'], [theme.fonts.script, '$script']]);
+  for (const n of Object.values(nodes)) {
+    for (const bp of BREAKPOINTS) {
+      const st = n.style[bp];
+      if (!st) continue;
+      if (st.color && colorTok.has(st.color.toLowerCase())) st.color = colorTok.get(st.color.toLowerCase())!;
+      if (st.fontFamily && fontTok.has(st.fontFamily)) st.fontFamily = fontTok.get(st.fontFamily)!;
+      if (st.background?.kind === 'color' && colorTok.has(st.background.color.toLowerCase())) st.background = { kind: 'color', color: colorTok.get(st.background.color.toLowerCase())! };
+    }
+  }
+}
+
+// ─── Página ───────────────────────────────────────────────────────────────────
+
+export function convertElementorPage(post: WpPost, wp: WordPressData): { doc: InviteDoc; report: ImportReport } {
+  const report: ImportReport = { wpId: post.id, slug: post.slug, titulo: post.title, nos: 0, convertidos: {}, ignorados: {}, avisos: [], fontesPersonalizadas: [] };
+  const kit = readKit(wp.kit);
+  const boxed = Number((kit.raw.container_width as { size?: number } | undefined)?.size ?? 1140) || 1140;
+  const ctx: Ctx = {
+    wp, kit, nodes: {}, report,
+    sectionWidth: { desktop: BREAKPOINT_CANVAS.desktop, tablet: BREAKPOINT_CANVAS.tablet, mobile: BREAKPOINT_CANVAS.mobile },
+  };
+
+  const data = JSON.parse(post.meta._elementor_data) as ElementorElement[];
+  const root: string[] = [];
+  for (const el of data) {
+    if (el.elType === 'widget') {
+      // widget solto na raiz: embrulha numa secção
+      const sec = add(ctx, base({ ...el, id: `${el.id}-s` }, 'section', null, { desktop: { direction: 'column', padding: [0, 0, 0, 0] } }, { contentWidth: 'full' }, { children: [] } as Partial<Node>));
+      for (const id of convertElement(el, sec.id, ctx, sec.id)) (sec as NodeOf<'section'>).children.push(id);
+      if ((sec as NodeOf<'section'>).children.length) root.push(sec.id); else delete ctx.nodes[sec.id];
+      continue;
+    }
+    // contentor fixo de topo que não é ecrã de abertura (ex.: só o botão de música): o leitor
+    // de música do convite substitui-o; se tiver outro conteúdo, fica no fluxo
+    if ((el.settings ?? {}).position === 'fixed') {
+      const id = convertContainer(el, null, ctx, null);
+      const sec = ctx.nodes[id] as NodeOf<'section'>;
+      if (!sec.props.cover && sec.children.length === 0) { delete ctx.nodes[id]; bump(ctx.report.ignorados, 'contentor fixo (música)'); continue; }
+      root.push(id);
+      continue;
+    }
+    root.push(convertContainer(el, null, ctx, null));
+  }
+
+  // secções vazias (ex.: só tinham o script da capa) saem
+  const finalRoot = root.filter((id) => {
+    const sec = ctx.nodes[id] as NodeOf<'section'>;
+    if (sec.children.length > 0 || sec.style.desktop.background) return true;
+    delete ctx.nodes[id];
+    return false;
+  });
+
+  const theme = deriveTheme(ctx.nodes, kit);
+  tokenize(ctx.nodes, theme);
+
+  // fontes que não estão no Google Fonts
+  const used = new Set<string>([theme.fonts.heading, theme.fonts.body, theme.fonts.script]);
+  for (const n of Object.values(ctx.nodes)) for (const bp of BREAKPOINTS) { const f = n.style[bp]?.fontFamily; if (f && !f.startsWith('$')) used.add(f); }
+  const customFonts = [...used].flatMap((family) => (wp.customFonts.get(family) ?? []).map((f) => ({ family, src: f.url, weight: f.weight, style: f.style })));
+  report.fontesPersonalizadas = [...new Set(customFonts.map((f) => f.family))];
+
+  // fundo da página: definições da página (PHP serializado) ou, na falta delas, o fundo global do tema
+  const pageSettings = (post.meta._elementor_page_settings ? parsePhpOrJson(post.meta._elementor_page_settings) : null) ?? {};
+  if (typeof pageSettings.custom_css === 'string' && pageSettings.custom_css.trim()) {
+    report.avisos.push('CSS personalizado da página não importado (efeitos feitos à mão: rever no editor)');
+  }
+  const pageBg = withOverlay(background(pageSettings, 'background', ctx, 'desktop'), pageSettings, ctx)
+    ?? background(kit.raw, 'body_background', ctx, 'desktop');
+
+  if (ctx.music) report.musica = ctx.music;
+  report.nos = Object.keys(ctx.nodes).length;
+
+  const doc: InviteDoc = {
+    schemaVersion: SCHEMA_VERSION,
+    meta: { title: decodeEntities(post.title) || post.slug, locale: 'pt' },
+    theme,
+    page: {
+      background: pageBg ?? { kind: 'color', color: '#ffffff' },
+      contentWidth: boxed,
+      ...(ctx.music ? { music: { src: ctx.music, autoplay: true } } : {}),
+    },
+    root: finalRoot,
+    nodes: ctx.nodes,
+    ...(customFonts.length ? { customFonts } : {}),
+  };
+  return { doc, report };
+}
+
+const decodeEntities = (s: string) => s.replace(/&amp;/g, '&').replace(/&#8211;/g, '–').replace(/&#8217;/g, '’').replace(/&quot;/g, '"');

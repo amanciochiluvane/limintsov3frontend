@@ -50,6 +50,8 @@ export const Fill = z.discriminatedUnion('kind', [
     repeat: z.boolean().default(false),
     fixed: z.boolean().optional(),
     overlay: Color.optional(),
+    /** Degradê por cima da imagem (ex.: escurecer o fundo da foto para o texto se ler). */
+    overlayGradient: z.object({ angle: z.number(), stops: z.array(GradientStop).min(2) }).optional(),
   }),
 ]);
 export type Fill = z.infer<typeof Fill>;
@@ -91,7 +93,7 @@ export const Style = z
     fontSize: z.number().min(1),
     fontWeight: z.number().min(100).max(900),
     fontStyle: z.enum(['normal', 'italic']),
-    lineHeight: z.number().min(0.5),
+    lineHeight: z.number().min(0.1), // o Elementor permite linhas sobrepostas (0.1–0.5)
     letterSpacing: z.number(),
     textAlign: z.enum(['left', 'center', 'right', 'justify']),
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']),
@@ -123,6 +125,8 @@ export type ResponsiveStyle = z.infer<typeof ResponsiveStyle>;
  */
 export const Frame = z.object({
   anchorX: z.enum(['left', 'center', 'right']),
+  /** 'bottom': y é medido a partir do fundo da secção (flores nos cantos de baixo). */
+  anchorY: z.enum(['top', 'bottom']).optional(),
   x: z.number(),
   y: z.number(),
   w: z.number().min(1),
@@ -151,6 +155,7 @@ export const Action = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('calendar') }), // adiciona o evento ao calendário
   z.object({ kind: z.literal('whatsapp'), phone: z.string(), text: z.string().optional() }),
   z.object({ kind: z.literal('scroll'), target: z.string() }), // id de um nó
+  z.object({ kind: z.literal('open') }), // fecha o ecrã de abertura (e começa a música)
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -161,6 +166,22 @@ export const Animation = z.object({
   loop: z.enum(['none', 'float', 'pulse', 'sway', 'spin']).optional(), // movimento contínuo (ex.: pétalas)
 });
 export type Animation = z.infer<typeof Animation>;
+
+/** Recorte numa margem da secção/contentor (curva, ondas...). */
+export const Divider = z.object({
+  shape: z.enum(['curve', 'curve-asymmetrical', 'waves', 'tilt', 'triangle', 'zigzag']),
+  color: Color,
+  height: z.number().min(0).max(600),
+  heightTablet: z.number().min(0).max(600).optional(), // alturas próprias por aparelho (0 = sem recorte)
+  heightMobile: z.number().min(0).max(600).optional(),
+  width: z.number().min(100).max(300).default(100), // % (maior que 100 alarga a forma)
+  flip: z.boolean().optional(),
+  negative: z.boolean().optional(),
+  front: z.boolean().optional(), // por cima do conteúdo
+});
+export type Divider = z.infer<typeof Divider>;
+
+const dividers = z.object({ top: Divider.optional(), bottom: Divider.optional() }).optional();
 
 // ─── Nós ──────────────────────────────────────────────────────────────────────
 
@@ -184,13 +205,18 @@ export const SectionNode = z.object({
   props: z.object({
     contentWidth: z.enum(['boxed', 'full']), // boxed = conteúdo limitado a page.contentWidth
     anchor: z.string().optional(), // âncora para ligações (#programa)
+    /** Ecrã de abertura: fica por cima do convite até o convidado carregar em "Abrir". */
+    cover: z.boolean().optional(),
+    /** Fixa no ecrã (ex.: barra de navegação em baixo). No editor aparece no seu lugar. */
+    pinned: z.enum(['top', 'bottom']).optional(),
+    dividers,
   }),
 });
 
 export const ContainerNode = z.object({
   ...containerBase,
   type: z.literal('container'),
-  props: z.object({ action: Action.optional() }),
+  props: z.object({ action: Action.optional(), dividers }),
 });
 
 /**
@@ -293,6 +319,25 @@ export const IconNode = z.object({
   props: z.object({ svg: z.string(), action: Action.optional() }),
 });
 
+/** Animação Lottie (ficheiro .json do LottieFiles ou dos convites importados). */
+export const LottieNode = z.object({
+  ...base,
+  type: z.literal('lottie'),
+  props: z.object({ src: z.string(), loop: z.boolean().default(true), speed: z.number().min(0.1).max(5).default(1) }),
+});
+
+/** Felicitações: os convidados deixam mensagens e veem as dos outros (API /api/felicitacoes). */
+export const GuestbookNode = z.object({
+  ...base,
+  type: z.literal('guestbook'),
+  props: z.object({
+    title: z.string(),
+    buttonLabel: z.string().default('Enviar felicitação'),
+    showMessages: z.boolean().default(true),
+    accentColor: Color.optional(),
+  }),
+});
+
 export const Node = z.discriminatedUnion('type', [
   SectionNode,
   ContainerNode,
@@ -309,6 +354,8 @@ export const Node = z.discriminatedUnion('type', [
   VideoNode,
   GalleryNode,
   IconNode,
+  LottieNode,
+  GuestbookNode,
 ]);
 export type Node = z.infer<typeof Node>;
 export type NodeType = Node['type'];
@@ -344,6 +391,13 @@ export const InviteDoc = z.object({
   }),
   root: z.array(z.string()),
   nodes: z.record(z.string(), Node),
+  /** Fontes que não estão no Google Fonts (ex.: carregadas no WordPress), servidas por URL. */
+  customFonts: z.array(z.object({
+    family: z.string(),
+    src: z.string(),
+    weight: z.string().default('400'),
+    style: z.enum(['normal', 'italic']).default('normal'),
+  })).optional(),
 });
 export type InviteDoc = z.infer<typeof InviteDoc>;
 

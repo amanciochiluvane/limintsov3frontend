@@ -33,9 +33,19 @@ export function withLeft(f: Frame, left: number, sectionWidth: number): Frame {
   return { ...f, x: left + f.w / 2 - sectionWidth / 2 };
 }
 
+/** Posição (topo) de um frame dentro da secção, a partir da âncora vertical. */
+export function frameTop(f: Frame, sectionHeight: number): number {
+  return f.anchorY === 'bottom' ? sectionHeight - f.y - f.h : f.y;
+}
+
+/** Inverso de frameTop: grava a posição "topo" na âncora vertical do frame. */
+export function withTop(f: Frame, top: number, sectionHeight: number): Frame {
+  return f.anchorY === 'bottom' ? { ...f, y: sectionHeight - top - f.h } : { ...f, y: top };
+}
+
 /** Caixa (não rodada) de um nó livre em coordenadas da prancheta. */
 export function frameBox(f: Frame, section: Rect): Rect {
-  return { x: section.x + frameLeft(f, section.w), y: section.y + f.y, w: f.w, h: f.h };
+  return { x: section.x + frameLeft(f, section.w), y: section.y + frameTop(f, section.h), w: f.w, h: f.h };
 }
 
 export const center = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });

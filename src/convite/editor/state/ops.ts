@@ -100,7 +100,7 @@ export function duplicateNodes(ydoc: Y.Doc, doc: InviteDoc, ids: string[]): stri
       if (root.position === 'free' && root.frame) {
         for (const bp of ['desktop', 'tablet', 'mobile'] as const) {
           const f = root.frame[bp];
-          if (f) root.frame[bp] = { ...f, x: f.x + (f.anchorX === 'right' ? -16 : 16), y: f.y + 16 };
+          if (f) root.frame[bp] = { ...f, x: f.x + (f.anchorX === 'right' ? -16 : 16), y: f.y + (f.anchorY === 'bottom' ? -16 : 16) };
         }
       }
       const siblings = n.parent === null ? doc.root : (doc.nodes[n.parent] as NodeOf<'section'>).children;

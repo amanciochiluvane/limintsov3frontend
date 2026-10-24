@@ -41,6 +41,8 @@ const DEFAULT_PROPS: { [T in NodeType]: NodeOf<T>['props'] } = {
   video: { url: '', autoplay: false, muted: true, loop: false, controls: true },
   gallery: { source: 'evento', images: [], layout: 'grid', columns: 3 },
   icon: { svg: '' },
+  lottie: { src: '', loop: true, speed: 1 },
+  guestbook: { title: 'Deixe a sua felicitação', buttonLabel: 'Enviar felicitação', showMessages: true },
 };
 
 const DEFAULT_STYLE: { [T in NodeType]?: NodeOf<T>['style']['desktop'] } = {
@@ -68,6 +70,8 @@ const DEFAULT_STYLE: { [T in NodeType]?: NodeOf<T>['style']['desktop'] } = {
   video: { width: '100%', aspectRatio: '16 / 9' },
   gallery: { width: '100%', gap: 8 },
   icon: { width: 40, height: 40, color: '$primary' },
+  lottie: { width: 120, height: 120 },
+  guestbook: { width: '100%', maxWidth: 560 },
 };
 
 export function defaultFrame(partial: Partial<Frame> = {}): Frame {

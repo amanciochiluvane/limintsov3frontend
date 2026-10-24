@@ -6,6 +6,7 @@
 // largura mostra exatamente o que um telemóvel mostra, sem iframes.
 import type { Breakpoint, Fill, Frame, InviteDoc, Node, Spacing, Style, Theme } from '../documento/schema';
 import { BREAKPOINT_MAX } from '../documento/schema';
+import { corsSafeUrl } from './media';
 
 export const nodeClass = (id: string) => `inv-n-${id}`;
 
@@ -37,8 +38,11 @@ export function fillToCss(fill: Fill): string {
       return fill.type === 'linear' ? `linear-gradient(${fill.angle}deg, ${stops})` : `radial-gradient(circle, ${stops})`;
     }
     case 'image': {
-      const img = `url("${encodeURI(fill.src)}") ${fill.position} / ${fill.size} ${fill.repeat ? 'repeat' : 'no-repeat'}`;
-      return fill.overlay ? `linear-gradient(${color(fill.overlay)}, ${color(fill.overlay)}), ${img}` : img;
+      const img = `url("${encodeURI(fill.src)}") ${fill.position} / ${fill.size} ${fill.repeat ? 'repeat' : 'no-repeat'}${fill.fixed ? ' fixed' : ''}`;
+      const layers: string[] = [];
+      if (fill.overlayGradient) layers.push(`linear-gradient(${fill.overlayGradient.angle}deg, ${fill.overlayGradient.stops.map((s) => `${color(s.color)} ${s.at}%`).join(', ')})`);
+      if (fill.overlay) layers.push(`linear-gradient(${color(fill.overlay)}, ${color(fill.overlay)})`);
+      return [...layers, img].join(', ');
     }
   }
 }
@@ -77,7 +81,7 @@ function boxDecls(s: Style, decls: Decls) {
   if (s.textDecoration) decls['text-decoration'] = s.textDecoration;
   if (s.textShadow) decls['text-shadow'] = `${s.textShadow.x}px ${s.textShadow.y}px ${s.textShadow.blur}px ${color(s.textShadow.color)}`;
   if (s.aspectRatio) decls['aspect-ratio'] = s.aspectRatio;
-  if (s.hidden !== undefined) decls.display = s.hidden ? 'none' : '';
+  // "hidden" não entra aqui: ver hiddenRules (regras por intervalo de largura)
 }
 
 /** Layout flex dos filhos (contentores e interior das secções). */
@@ -91,7 +95,13 @@ function flexDecls(s: Style, decls: Decls) {
 
 function frameDecls(f: Frame, decls: Decls) {
   decls.position = 'absolute';
-  decls.top = `${f.y}px`;
+  if (f.anchorY === 'bottom') {
+    decls.bottom = `${f.y}px`;
+    decls.top = 'auto';
+  } else {
+    decls.top = `${f.y}px`;
+    decls.bottom = 'auto';
+  }
   decls.width = `${f.w}px`;
   decls.height = `${f.h}px`;
   decls['z-index'] = String(f.z);
@@ -158,6 +168,20 @@ function nodeRules(n: Node, bp: Breakpoint, contentWidth: number): string {
   return out.join('');
 }
 
+/** @font-face das fontes personalizadas (as que não existem no Google Fonts). */
+export function customFontsCss(fonts: InviteDoc['customFonts']): string {
+  if (!fonts?.length) return '';
+  return fonts
+    .filter((f) => /^https?:\/\//.test(f.src))
+    .map((f) => {
+      // o endereço pela rota de CORS já vem codificado; só um endereço direto precisa de encodeURI
+      const proxied = corsSafeUrl(f.src);
+      const url = proxied === f.src ? encodeURI(f.src) : proxied;
+      return `@font-face{font-family:'${f.family.replace(/'/g, '')}';src:url("${url.replace(/"/g, '%22')}");font-weight:${f.weight};font-style:${f.style};font-display:swap}`;
+    })
+    .join('');
+}
+
 export function themeCss(theme: Theme): string {
   const vars = [
     ...Object.entries(theme.colors).map(([k, v]) => `--inv-c-${k}:${v}`),
@@ -166,15 +190,40 @@ export function themeCss(theme: Theme): string {
   return `.inv-root{${vars.join(';')}}`;
 }
 
+/** Intervalos de largura de cada aparelho (para esconder só nesse aparelho). */
+const BP_RANGE: Record<Breakpoint, string> = {
+  desktop: `(min-width:${BREAKPOINT_MAX.tablet + 1}px)`,
+  tablet: `(min-width:${BREAKPOINT_MAX.mobile + 1}px) and (max-width:${BREAKPOINT_MAX.tablet}px)`,
+  mobile: `(max-width:${BREAKPOINT_MAX.mobile}px)`,
+};
+
+/** Nós escondidos por aparelho, com herança (tablet herda do computador, telemóvel do tablet). */
+function hiddenRules(nodes: Node[]): string {
+  const byBp: Record<Breakpoint, string[]> = { desktop: [], tablet: [], mobile: [] };
+  for (const n of nodes) {
+    let hidden = false;
+    for (const bp of ['desktop', 'tablet', 'mobile'] as const) {
+      const v = n.style[bp]?.hidden;
+      if (v !== undefined) hidden = v;
+      if (hidden) byBp[bp].push(`.inv-root .${nodeClass(n.id)}`);
+    }
+  }
+  return (['desktop', 'tablet', 'mobile'] as const)
+    .filter((bp) => byBp[bp].length)
+    .map((bp) => `@container inv ${BP_RANGE[bp]}{${byBp[bp].join(',')}{display:none!important}}`)
+    .join('');
+}
+
 /** Folha de estilos completa do documento. */
 export function documentCss(doc: InviteDoc): string {
   const nodes = Object.values(doc.nodes);
-  const parts = [themeCss(doc.theme), `.inv-root{background:${fillToCss(doc.page.background)}}`];
+  const parts = [customFontsCss(doc.customFonts), themeCss(doc.theme), `.inv-root{background:${fillToCss(doc.page.background)}}`];
   parts.push(nodes.map((n) => nodeRules(n, 'desktop', doc.page.contentWidth)).join(''));
   for (const bp of ['tablet', 'mobile'] as const) {
     const rules = nodes.map((n) => (n.style[bp] || n.frame?.[bp] ? nodeRules(n, bp, doc.page.contentWidth) : '')).join('');
     if (rules) parts.push(`@container inv (max-width:${BREAKPOINT_MAX[bp]}px){${rules}}`);
   }
+  parts.push(hiddenRules(nodes));
   return parts.join('\n');
 }
 
@@ -190,5 +239,7 @@ export function usedFonts(doc: InviteDoc): string[] {
       for (const m of n.props.html.matchAll(/font-family:\s*['"]?([^;'"]+)/g)) set.add(m[1].trim());
     }
   }
-  return [...set].filter(Boolean);
+  // as personalizadas vêm por @font-face, não do Google Fonts
+  const custom = new Set((doc.customFonts ?? []).map((f) => f.family));
+  return [...set].filter((f) => f && !custom.has(f));
 }

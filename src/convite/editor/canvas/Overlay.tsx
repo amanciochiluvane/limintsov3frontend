@@ -7,7 +7,7 @@ import { isContainer } from '../../documento/schema';
 import { resolveFrame } from '../../documento/responsive';
 import { sectionOf } from '../state/ops';
 import { useEditor } from '../state/store';
-import { frameLeft, measureNode, type Rect } from './geometry';
+import { frameBox, measureNode, type Rect } from './geometry';
 import { labelOf, type DragFeedback, type HandleDir } from './useDrag';
 
 interface Props {
@@ -57,7 +57,7 @@ export function Overlay(p: Props) {
       const s = sec ? measureNode(board, sec, zoom) : null;
       if (!s) return null;
       const f = resolveFrame(node.frame, bp);
-      return { id, node, rotation: f.rotation, rect: { x: s.x + frameLeft(f, s.w), y: s.y + f.y, w: f.w, h: f.h } };
+      return { id, node, rotation: f.rotation, rect: frameBox(f, s) };
     }
     const r = measureNode(board, id, zoom);
     return r ? { id, node, rotation: 0, rect: r } : null;

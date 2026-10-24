@@ -6,6 +6,8 @@ import type { Action, InviteDoc } from '../documento/schema';
 import type { InviteContext } from '../documento/variables';
 import { InviteRenderer } from '../render/InviteRenderer';
 import type { RsvpHandler, RsvpState } from '../render/widgets';
+import type { GuestbookHandler } from '../render/extras';
+import axios from 'axios';
 
 type Guest = Awaited<ReturnType<typeof conviteApi.convidado>>;
 
@@ -43,6 +45,16 @@ export function PublicInvitePage({ slug, token }: { slug: string; token: string 
     },
   }), [guest, token]);
 
+  const guestbook = useMemo<GuestbookHandler | undefined>(() => {
+    const id = data?.evento?.id;
+    if (!id) return undefined;
+    const base = `${import.meta.env.VITE_APP_BACKEND_URL}/api/felicitacoes`;
+    return {
+      list: () => axios.get(`${base}/${id}`).then((r) => (r.data?.data ?? []).map((f: { id: number; nome_felicitante: string; mensagem: string; created_at: string }) => ({ id: f.id, nome: f.nome_felicitante, mensagem: f.mensagem, data: f.created_at }))),
+      submit: (nome, mensagem) => axios.post(base, { evento_id: id, nome_felicitante: nome, mensagem }).then(() => undefined),
+    };
+  }, [data?.evento?.id]);
+
   const onAction = (action: Action) => {
     const ev = data?.evento;
     if (action.kind === 'rsvp') {
@@ -58,7 +70,7 @@ export function PublicInvitePage({ slug, token }: { slug: string; token: string 
   if (error) return <Centered>{error === 'Convite não encontrado' ? 'Este convite não existe ou ainda não foi publicado.' : error}</Centered>;
   if (!data) return <Centered><span className="inv-loading-dot" />A abrir o convite…</Centered>;
 
-  return <InviteRenderer doc={data.doc} mode="live" ctx={ctx} rsvp={rsvp} onAction={onAction} style={{ minHeight: '100svh' }} />;
+  return <InviteRenderer doc={data.doc} mode="live" ctx={ctx} rsvp={rsvp} guestbook={guestbook} onAction={onAction} style={{ minHeight: '100svh' }} />;
 }
 
 function Centered({ children }: { children: React.ReactNode }) {

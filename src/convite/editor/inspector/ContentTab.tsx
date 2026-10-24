@@ -81,6 +81,27 @@ export function ContentTab({ node }: { node: Node }) {
           </Row>
           <Row label="Âncora"><TextField value={node.props.anchor ?? ''} onChange={(anchor) => set({ anchor: anchor.replace(/[^\w-]/g, '') || undefined })} placeholder="ex.: programa" /></Row>
           <div className="ed-hint">Use a âncora para criar botões que levam a esta secção.</div>
+          <Row label="Ecrã de abertura"><Toggle value={!!node.props.cover} onChange={(cover) => set({ cover: cover || undefined })} /></Row>
+          <div className="ed-hint">Fica por cima do convite até o convidado carregar num botão com a ação "Abrir o convite". A música começa nesse momento.</div>
+        </Group>
+      );
+    case 'lottie':
+      return (
+        <Group title="Animação Lottie">
+          <Row label="Ficheiro"><TextField value={node.props.src} onChange={(src) => set({ src })} placeholder="https://…/animacao.json" /></Row>
+          <Row label="Repetir"><Toggle value={node.props.loop} onChange={(loop) => set({ loop })} /></Row>
+          <Row label="Velocidade"><NumberField value={node.props.speed} min={0.1} max={5} step={0.1} onChange={(speed) => set({ speed: speed ?? 1 })} /></Row>
+          <div className="ed-hint">Animações em formato .json do LottieFiles (lottiefiles.com).</div>
+        </Group>
+      );
+    case 'guestbook':
+      return (
+        <Group title="Felicitações">
+          <Row label="Título"><TextField value={node.props.title} onChange={(title) => set({ title })} /></Row>
+          <Row label="Botão"><TextField value={node.props.buttonLabel} onChange={(buttonLabel) => set({ buttonLabel })} /></Row>
+          <Row label="Mostrar mensagens"><Toggle value={node.props.showMessages} onChange={(showMessages) => set({ showMessages })} /></Row>
+          <Row label="Cor"><ColorField value={node.props.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
+          <div className="ed-hint">As mensagens dos convidados ficam guardadas no evento e aparecem no painel.</div>
         </Group>
       );
     case 'container':

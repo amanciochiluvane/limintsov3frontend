@@ -10,6 +10,7 @@ import { recolorSvg, sanitizeSvg } from './svg';
 import { Countdown, Gallery, MapEmbed, Rsvp, Video, type RsvpHandler } from './widgets';
 import { Guestbook, Lottie, MusicPlayer, type GuestbookHandler } from './extras';
 import { SectionDividers } from './dividers';
+import { DesktopLock, useIsDesktop } from './DesktopLock';
 import './invite.css';
 
 export type RenderMode = 'edit' | 'preview' | 'live';
@@ -47,6 +48,9 @@ export interface InviteRendererProps {
 
 export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction, editingTextId, textEditor, className, style }: InviteRendererProps) {
   const css = useMemo(() => documentCss(doc), [doc]);
+  const isDesktop = useIsDesktop();
+  // só no convite publicado: no editor e na pré-visualização vê-se sempre o convite
+  const locked = mode === 'live' && !!doc.page.desktopLock && isDesktop;
   useGoogleFonts(useMemo(() => usedFonts(doc), [doc]));
   const rootRef = useRef<HTMLDivElement>(null);
   const [coverOpened, setCoverOpened] = useState(false);
@@ -62,6 +66,17 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
     () => ({ nodes: doc.nodes, mode, ctx: { ...ctx, locale: doc.meta.locale }, rsvp, guestbook, onAction, editingTextId, textEditor, coverOpened, openCover }),
     [doc.nodes, mode, ctx, doc.meta.locale, rsvp, guestbook, onAction, editingTextId, textEditor, coverOpened, openCover]
   );
+
+  if (locked) {
+    return (
+      <>
+        <style>{css}</style>
+        <div className="inv-root" style={style}>
+          <DesktopLock url={typeof window !== 'undefined' ? window.location.href : ''} />
+        </div>
+      </>
+    );
+  }
 
   return (
     <Env.Provider value={env}>
@@ -205,11 +220,11 @@ function NodeElement({ node }: { node: Node }) {
     case 'rsvp':
       return <div {...common} className={`inv-rsvp ${common.className}`} id="confirmar"><Rsvp node={node} handler={env.rsvp} interactive={env.mode === 'live'} /></div>;
     case 'video':
-      return <div {...common} className={`inv-video ${common.className}`}><Video node={node} interactive={env.mode !== 'edit'} /></div>;
+      return <div {...common} className={`inv-video ${common.className}`}><Video node={node} interactive={env.mode !== 'edit'} live={env.mode === 'live'} /></div>;
     case 'gallery':
       return (
         <div {...common} className={`inv-gallery inv-gallery-${node.props.layout} ${common.className}`} style={{ ...common.style, ['--inv-cols' as string]: node.props.columns }}>
-          <Gallery node={node} ctx={env.ctx} />
+          <Gallery node={node} ctx={env.ctx} live={env.mode === 'live'} />
         </div>
       );
     case 'icon':

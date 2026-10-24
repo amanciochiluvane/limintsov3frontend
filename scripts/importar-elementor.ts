@@ -8,7 +8,10 @@ import { migrateDocument } from '../src/convite/documento/migrations';
 import { convertElementorPage, type ImportReport } from '../src/convite/importer/elementor/convert';
 import { invitePages, loadWordPress } from '../src/convite/importer/wordpress';
 
-const [dumpPath, fontsPath, outDir, limitArg] = process.argv.slice(2);
+const [dumpPath, fontsPath, outDir, limitArg] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+// --mapa=<ficheiro>: ficheiros copiados para o nosso armazenamento (URL WordPress → URL novo)
+const mapArg = process.argv.find((a) => a.startsWith('--mapa='))?.slice('--mapa='.length);
+const assetMap: Record<string, string> = mapArg ? JSON.parse(readFileSync(mapArg, 'utf8')) : {};
 mkdirSync(outDir, { recursive: true });
 
 const wp = loadWordPress(gunzipSync(readFileSync(dumpPath)).toString('utf8'), readFileSync(fontsPath, 'utf8'));
@@ -47,7 +50,7 @@ const reports: ImportReport[] = [];
 
 for (const post of pages) {
   try {
-    const { doc, report } = convertElementorPage(post, wp);
+    const { doc, report } = convertElementorPage(post, wp, { assetMap });
     migrateDocument(JSON.parse(JSON.stringify(doc))); // mesma validação que o editor aplica ao abrir
     const categoria = categoryOf(post.slug, post.title);
     writeFileSync(join(outDir, `${post.id}-${post.slug}.json`), JSON.stringify({

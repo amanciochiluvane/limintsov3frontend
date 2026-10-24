@@ -45,6 +45,15 @@ interface Ctx {
   sectionWidth: Record<Breakpoint, number>;
   /** A converter o conteúdo do ecrã de abertura (os botões sem ligação passam a "Abrir o convite"). */
   inCover?: boolean;
+  /** Ficheiros copiados para o nosso armazenamento: URL do WordPress → URL novo. */
+  assetMap: Record<string, string>;
+  /** O convite tinha o bloqueio "ver no telemóvel" (QR code no computador). */
+  desktopLock?: boolean;
+}
+
+export interface ConvertOptions {
+  /** URL do WordPress → URL da cópia (ex.: animações Lottie copiadas para o Sanity). */
+  assetMap?: Record<string, string>;
 }
 
 const JUSTIFY: Record<string, Style['justify']> = {
@@ -617,8 +626,10 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
     }
     case 'lottie':
     case 'elementskit-lottie': {
-      const src = imageUrl(s.source_json, ctx) ?? (s.source_external_url as { url?: string } | undefined)?.url ?? '';
-      if (!src) { bump(ctx.report.ignorados, 'lottie (sem ficheiro)'); return []; }
+      const original = imageUrl(s.source_json, ctx) ?? (s.source_external_url as { url?: string } | undefined)?.url ?? '';
+      // widget Lottie deixado vazio no Elementor aponta para a imagem de exemplo do plugin
+      if (!original || /\/elementor\/assets\/images\/placeholder\.png$/.test(original)) { bump(ctx.report.ignorados, 'lottie (sem ficheiro)'); return []; }
+      const src = ctx.assetMap[original] ?? original;
       const st = mergeR(perBp((bp) => ({ width: sliderToLength(get(s, 'width', bp)) })), { desktop: { aspectRatio: '1 / 1' } }, adv);
       if (!st.desktop?.width) st.desktop = { ...st.desktop, width: 120 };
       const w = sliderPx(s.width) ?? 120;
@@ -760,6 +771,12 @@ function convertBox(el: ElementorElement, s: Settings, parent: string, ctx: Ctx,
 /** Widget HTML: só a música e SVGs passam; scripts e estilos ficam de fora. */
 function convertHtml(el: ElementorElement, s: Settings, parent: string, ctx: Ctx, adv: RStyle): string[] {
   const html = String(s.html ?? '');
+  // bloco "ver no telemóvel" com QR code (só aparecia no computador) → opção nativa do convite
+  if (/limintso-qr-block|QRCodeStyling/i.test(html)) {
+    ctx.desktopLock = true;
+    bump(ctx.report.convertidos, 'html (bloqueio no computador)');
+    return [];
+  }
   const audio = html.match(/<audio[^>]*\ssrc=["']([^"']+)["']/i)?.[1] ?? html.match(/<source[^>]*\ssrc=["']([^"']+\.(?:mp3|m4a|ogg|wav))["']/i)?.[1];
   if (audio) {
     ctx.music = audio.replace(/^http:\/\//, 'https://');
@@ -851,12 +868,12 @@ function tokenize(nodes: Record<string, Node>, theme: InviteDoc['theme']) {
 
 // ─── Página ───────────────────────────────────────────────────────────────────
 
-export function convertElementorPage(post: WpPost, wp: WordPressData): { doc: InviteDoc; report: ImportReport } {
+export function convertElementorPage(post: WpPost, wp: WordPressData, opts: ConvertOptions = {}): { doc: InviteDoc; report: ImportReport } {
   const report: ImportReport = { wpId: post.id, slug: post.slug, titulo: post.title, nos: 0, convertidos: {}, ignorados: {}, avisos: [], fontesPersonalizadas: [] };
   const kit = readKit(wp.kit);
   const boxed = Number((kit.raw.container_width as { size?: number } | undefined)?.size ?? 1140) || 1140;
   const ctx: Ctx = {
-    wp, kit, nodes: {}, report,
+    wp, kit, nodes: {}, report, assetMap: opts.assetMap ?? {},
     sectionWidth: { desktop: BREAKPOINT_CANVAS.desktop, tablet: BREAKPOINT_CANVAS.tablet, mobile: BREAKPOINT_CANVAS.mobile },
   };
 
@@ -918,6 +935,7 @@ export function convertElementorPage(post: WpPost, wp: WordPressData): { doc: In
       background: pageBg ?? { kind: 'color', color: '#ffffff' },
       contentWidth: boxed,
       ...(ctx.music ? { music: { src: ctx.music, autoplay: true } } : {}),
+      ...(ctx.desktopLock ? { desktopLock: true } : {}),
     },
     root: finalRoot,
     nodes: ctx.nodes,

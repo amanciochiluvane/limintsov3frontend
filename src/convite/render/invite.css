@@ -119,6 +119,17 @@
 .inv-cover { position: fixed !important; inset: 0; z-index: 80; overflow-y: auto; animation: inv-cover-in .4s ease; }
 @keyframes inv-cover-in { from { opacity: 0; } }
 
+/* Bloqueio no computador */
+.inv-desktop-lock {
+  min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 40px 24px; text-align: center; background: #faf6ee; color: #111; font-family: 'Montserrat', system-ui, sans-serif;
+}
+.inv-desktop-lock-logo { width: 260px; max-width: 70vw; height: auto; }
+.inv-desktop-lock-text { font-size: 18px; max-width: 460px; line-height: 1.5; }
+.inv-desktop-lock-action { font-size: 15px; color: #555; max-width: 420px; }
+.inv-desktop-lock-qr { width: 252px; height: 252px; padding: 16px; background: #fff; border-radius: 20px; box-shadow: 0 10px 40px rgba(42,31,15,.12); display: grid; place-items: center; }
+.inv-desktop-lock-qr img { width: 220px; height: 220px; }
+
 /* Secções fixas no ecrã (barras de navegação) */
 .inv-pinned-bottom { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 70; }
 .inv-pinned-top { position: fixed !important; left: 0; right: 0; top: 0; z-index: 70; }

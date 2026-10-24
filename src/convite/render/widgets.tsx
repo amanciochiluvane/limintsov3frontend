@@ -73,9 +73,9 @@ export function videoEmbedUrl(url: string, opts: { autoplay: boolean; muted: boo
   return { kind: 'video', src: url };
 }
 
-export function Video({ node, interactive }: { node: NodeOf<'video'>; interactive: boolean }) {
+export function Video({ node, interactive, live }: { node: NodeOf<'video'>; interactive: boolean; live?: boolean }) {
   const embed = videoEmbedUrl(node.props.url, node.props);
-  if (!embed) return <div className="inv-image-placeholder" style={{ height: '100%' }}>Vídeo</div>;
+  if (!embed) return live ? null : <div className="inv-image-placeholder" style={{ height: '100%' }}>Vídeo</div>;
   const style = { pointerEvents: interactive ? ('auto' as const) : ('none' as const) };
   if (embed.kind === 'iframe') {
     return <iframe title="Vídeo" src={embed.src} style={style} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen loading="lazy" />;
@@ -85,11 +85,12 @@ export function Video({ node, interactive }: { node: NodeOf<'video'>; interactiv
 
 // ─── Galeria ──────────────────────────────────────────────────────────────────
 
-export function Gallery({ node, ctx }: { node: NodeOf<'gallery'>; ctx: InviteContext }) {
+export function Gallery({ node, ctx, live }: { node: NodeOf<'gallery'>; ctx: InviteContext; live?: boolean }) {
   const images = node.props.source === 'evento'
     ? (ctx.evento?.galeria ?? []).map((src) => ({ src, alt: '' }))
     : node.props.images;
-  if (images.length === 0) return <div className="inv-image-placeholder">Galeria de fotos</div>;
+  // sem fotos: no editor mostra onde fica a galeria; no convite publicado não mostra nada
+  if (images.length === 0) return live ? null : <div className="inv-image-placeholder">Galeria de fotos</div>;
   return (
     <>
       {images.map((img, i) => (

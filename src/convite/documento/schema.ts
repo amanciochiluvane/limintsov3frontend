@@ -388,6 +388,8 @@ export const InviteDoc = z.object({
     background: Fill,
     contentWidth: z.number().min(320).max(1920), // largura do conteúdo "boxed" no computador
     music: z.object({ src: z.string(), autoplay: z.boolean() }).optional(),
+    /** No computador mostra um código QR para abrir o convite no telemóvel. */
+    desktopLock: z.boolean().optional(),
   }),
   root: z.array(z.string()),
   nodes: z.record(z.string(), Node),

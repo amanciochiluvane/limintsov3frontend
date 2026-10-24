@@ -7,8 +7,9 @@ import { InviteRenderer } from '../src/convite/render/InviteRenderer';
 
 const root = createRoot(document.getElementById('root')!);
 
-(window as unknown as { __renderInvite: (doc: unknown, ctx?: InviteContext) => void }).__renderInvite = (raw, ctx = {}) => {
+type Mode = 'preview' | 'live';
+(window as unknown as { __renderInvite: (doc: unknown, ctx?: InviteContext, mode?: Mode) => void }).__renderInvite = (raw, ctx = {}, mode = 'preview') => {
   const doc = migrateDocument(raw);
-  root.render(<InviteRenderer doc={doc} mode="preview" ctx={ctx} />);
+  root.render(<InviteRenderer doc={doc} mode={mode} ctx={ctx} />);
 };
 document.body.dataset.ready = '1';

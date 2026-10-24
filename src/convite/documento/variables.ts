@@ -28,10 +28,14 @@ export const VARIABLES: VariableDef[] = [
   { key: 'convidado.mesa', label: 'Mesa do convidado', sample: 'Mesa 7' },
   { key: 'convidado.lugares', label: 'Nº de lugares', sample: '2' },
   { key: 'protagonistas', label: 'Nomes dos protagonistas', sample: 'Maria & João' },
+  { key: 'protagonista1', label: '1.º protagonista', sample: 'Maria' },
+  { key: 'protagonista2', label: '2.º protagonista', sample: 'João' },
   { key: 'evento.data', label: 'Data do evento', sample: '12 de dezembro de 2026' },
   { key: 'evento.dia', label: 'Dia', sample: '12' },
   { key: 'evento.mes', label: 'Mês', sample: 'dezembro' },
   { key: 'evento.ano', label: 'Ano', sample: '2026' },
+  { key: 'evento.diaNum', label: 'Dia (2 dígitos)', sample: '12' },
+  { key: 'evento.mesNum', label: 'Mês (2 dígitos)', sample: '12' },
   { key: 'evento.diaSemana', label: 'Dia da semana', sample: 'sábado' },
   { key: 'evento.hora', label: 'Hora', sample: '15:00' },
   { key: 'evento.local', label: 'Local', sample: 'Quinta das Flores, Maputo' },
@@ -51,6 +55,8 @@ function dateParts(iso: string | null | undefined, locale: 'pt' | 'en') {
     mes: d.toLocaleDateString(loc, { month: 'long' }),
     ano: String(d.getFullYear()),
     diaSemana: d.toLocaleDateString(loc, { weekday: 'long' }),
+    diaNum: String(d.getDate()).padStart(2, '0'),
+    mesNum: String(d.getMonth() + 1).padStart(2, '0'),
   };
 }
 
@@ -71,11 +77,15 @@ export function variableValue(key: string, ctx: InviteContext): string | null {
     case 'convidado.mesa': return cv.mesa?.trim() || null;
     case 'convidado.lugares': return cv.validade != null ? String(cv.validade) : null;
     case 'protagonistas': return joinNames(ev.protagonistas, locale) || null;
+    case 'protagonista1': return ev.protagonistas?.[0]?.trim() || null;
+    case 'protagonista2': return ev.protagonistas?.[1]?.trim() || null;
     case 'evento.data': return parts?.data ?? null;
     case 'evento.dia': return parts?.dia ?? null;
     case 'evento.mes': return parts?.mes ?? null;
     case 'evento.ano': return parts?.ano ?? null;
     case 'evento.diaSemana': return parts?.diaSemana ?? null;
+    case 'evento.diaNum': return parts?.diaNum ?? null;
+    case 'evento.mesNum': return parts?.mesNum ?? null;
     case 'evento.hora': return ev.hora ? ev.hora.slice(0, 5) : null;
     case 'evento.local': return ev.local?.trim() || null;
     case 'evento.organizacao': return ev.organizacao?.trim() || null;

@@ -12,6 +12,7 @@ import { Guestbook, Lottie, MusicPlayer, type GuestbookHandler } from './extras'
 import { SectionDividers } from './dividers';
 import { DesktopLock, useIsDesktop } from './DesktopLock';
 import { Envelope } from './Envelope';
+import { cleanClassName } from './customCss';
 import './invite.css';
 
 export type RenderMode = 'edit' | 'preview' | 'live';
@@ -175,7 +176,7 @@ function NodeElement({ node }: { node: Node }) {
   const env = useEnv();
   const anim = animationProps(node, env.mode);
   const common = {
-    className: `${nodeClass(node.id)}${anim.className}`,
+    className: `${nodeClass(node.id)}${node.className ? ` ${cleanClassName(node.className)}` : ''}${anim.className}`,
     style: anim.style,
     'data-node-id': node.id,
     'data-node-type': node.type,

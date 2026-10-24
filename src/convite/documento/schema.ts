@@ -78,6 +78,8 @@ export const Style = z
     gap: z.number().min(0),
     wrap: z.boolean(),
     grow: z.number().min(0),
+    /** Ordem entre os irmãos neste aparelho (ex.: a foto primeiro no telemóvel); 0 = a das camadas. */
+    order: z.number().int(),
     // aparência
     background: Fill,
     color: Color,
@@ -131,6 +133,10 @@ export const Frame = z.object({
   y: z.number(),
   w: z.number().min(1),
   h: z.number().min(1),
+  /** Ocupa a largura toda da secção (x e w ficam só como referência). */
+  stretch: z.boolean().optional(),
+  /** Altura pelo conteúdo (contentores); h fica só como referência. */
+  autoHeight: z.boolean().optional(),
   rotation: z.number(),
   flipX: z.boolean().optional(),
   flipY: z.boolean().optional(),
@@ -190,6 +196,8 @@ const base = {
   parent: z.string().nullable(),
   name: z.string().optional(), // nome nas camadas
   locked: z.boolean().optional(),
+  /** Classes para o CSS adicional da página (ex.: vindas do Elementor). */
+  className: z.string().optional(),
   style: ResponsiveStyle,
   /** 'flow' = no fluxo do contentor; 'free' = posicionado livremente na secção (usa frame). */
   position: z.enum(['flow', 'free']),
@@ -431,6 +439,8 @@ export const InviteDoc = z.object({
     /** No computador mostra um código QR para abrir o convite no telemóvel. */
     desktopLock: z.boolean().optional(),
     opening: Opening.optional(),
+    /** CSS adicional (efeitos feitos à mão), preso ao convite; ver render/customCss.ts. */
+    customCss: z.string().optional(),
   }),
   root: z.array(z.string()),
   nodes: z.record(z.string(), Node),

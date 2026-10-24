@@ -8,7 +8,7 @@ import { resolveFrame } from '../../documento/responsive';
 import { moveNode, sectionOf, setFrame, setStyle, transactLocal } from '../state/ops';
 import type { DragInsert, EditorStore } from '../state/store';
 import { findDropTarget, type DropTarget } from './dropTarget';
-import { frameLeft, frameTop, measure, measureNode, nodeEl, rotatePoint, snapBox, snapTargets, withLeft, withTop, type Guide, type Rect } from './geometry';
+import { effectiveFrame, fixedFrame, frameLeft, frameTop, measure, measureNode, nodeEl, rotatePoint, snapBox, snapTargets, withLeft, withTop, type Guide, type Rect } from './geometry';
 
 export type HandleDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -70,7 +70,8 @@ export function useDrag({ store, artboard }: Ctx) {
     const innerRect = inner ? measure(board, inner, zoom) : null;
     const local: Rect[] = [{ x: 0, y: 0, w: section.w, h: section.h }];
     if (innerRect) local.push({ x: innerRect.x - section.x, y: innerRect.y - section.y, w: innerRect.w, h: innerRect.h });
-    return { node, section, frame: resolveFrame(node.frame, breakpoint), targets: snapTargets([...local, ...others]), zoom, breakpoint };
+    const frame = effectiveFrame(resolveFrame(node.frame, breakpoint), section.w, measureNode(board, id, zoom)?.h);
+    return { node, section, frame, targets: snapTargets([...local, ...others]), zoom, breakpoint };
   };
 
   /** Mover elementos livres (todos os livres selecionados da mesma secção). */
@@ -136,7 +137,8 @@ export function useDrag({ store, artboard }: Ctx) {
       // o lado oposto fica fixo: desloca o centro metade da variação, no eixo do elemento
       const shift = rotatePoint({ x: (sxDir * (w - f0.w)) / 2, y: (syDir * (h - f0.h)) / 2 }, { x: 0, y: 0 }, f0.rotation);
       const c = { x: c0.x + shift.x, y: c0.y + shift.y };
-      const next: Frame = withTop(withLeft({ ...f0, w, h }, c.x - w / 2, ctx.section.w), c.y - h / 2, ctx.section.h);
+      // tamanho escolhido à mão: deixa de seguir a largura da secção / a altura do conteúdo
+      const next: Frame = withTop(withLeft({ ...fixedFrame(f0), w, h }, c.x - w / 2, ctx.section.w), c.y - h / 2, ctx.section.h);
       setFrame(store.getState().ydoc, id, ctx.breakpoint, next);
       setFeedback({ ...EMPTY, label: { x: ctx.section.x + c.x - w / 2, y: ctx.section.y + c.y + h / 2 + 8, text: `${Math.round(w)} × ${Math.round(h)}` } });
     }, () => {});

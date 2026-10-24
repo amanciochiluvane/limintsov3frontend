@@ -10,6 +10,7 @@ import type { Accordion, Action, Animation, Breakpoint, Divider, Fill, Frame, In
 import { BREAKPOINTS, BREAKPOINT_CANVAS, SCHEMA_VERSION } from '../../documento/schema';
 import { DEFAULT_THEME } from '../../documento/factory';
 import { parsePhpOrJson, type WordPressData, type WpPost } from '../wordpress';
+import { cleanClassName } from '../../render/customCss';
 import { iconImageUrl, iconSvg, type ElementorIcon } from './icons';
 import {
   color, dimensions, get, isYes, readKit, sliderPx, sliderToLength, textAlign, typography,
@@ -34,6 +35,8 @@ export interface ImportReport {
   avisos: string[];
   fontesPersonalizadas: string[];
   musica?: string;
+  /** Regras de CSS adicional trazidas (página e elementos). */
+  cssPersonalizado?: number;
 }
 
 interface Ctx {
@@ -49,6 +52,8 @@ interface Ctx {
   assetMap: Record<string, string>;
   /** O convite tinha o bloqueio "ver no telemóvel" (QR code no computador). */
   desktopLock?: boolean;
+  /** CSS dos elementos ("selector" já trocado pela classe do elemento). */
+  css: string[];
 }
 
 export interface ConvertOptions {
@@ -217,6 +222,14 @@ function advanced(s: Settings, ctx: Ctx, isContainer: boolean): RStyle {
       if (typeof self === 'string' && ALIGN_SELF[self]) st.alignSelf = ALIGN_SELF[self];
       if (get(s, '_flex_size', bp) === 'grow') st.grow = 1;
     }
+    // ordem entre irmãos (Elementor: "início" / "fim" / número), com herança como o nosso estilo
+    const order = get(s, '_flex_order', bp);
+    if (order === 'start') st.order = -99999;
+    else if (order === 'end') st.order = 99999;
+    else if (order === 'custom') {
+      const n = Number(get(s, '_flex_order_custom', bp));
+      st.order = Number.isFinite(n) ? Math.round(n) : 0;
+    }
     if (bp === 'desktop') {
       if (!isContainer) {
         const bg = background(s, '_background', ctx, bp);
@@ -264,8 +277,14 @@ function freeFrames(s: Settings, isContainer: boolean, ctx: Ctx, size: { w?: num
   const p = isContainer ? '' : '_';
   const pos = s[`${p}position`];
   if (pos !== 'absolute' && pos !== 'fixed') return null;
+  // os deslocamentos têm sempre "_" (também nos contentores, onde a posição não tem)
+  const o = Object.keys(s).some((k) => k.startsWith('_offset_')) ? '_' : p;
   const frames: Partial<Record<Breakpoint, Frame>> = {};
   let prev: Frame | undefined;
+  // contentor absoluto sem largura: no Elementor ocupa a largura toda (width: 100%), e a altura
+  // vem do conteúdo (min_height é só o mínimo). Ex.: contagem decrescente por cima da capa.
+  const emptySize = (v: unknown) => { const sl = v as { size?: unknown } | undefined; return sl?.size === undefined || sl.size === ''; };
+  const stretch = isContainer && BREAKPOINTS.every((bp) => emptySize(get(s, 'width', bp)));
   for (const bp of BREAKPOINTS) {
     const W = ctx.sectionWidth[bp];
     const toPx = (v: unknown, base: number) => {
@@ -277,10 +296,10 @@ function freeFrames(s: Settings, isContainer: boolean, ctx: Ctx, size: { w?: num
       if (sl.unit === 'vh') return (n / 100) * 800;
       return n;
     };
-    const orientH = s[`${p}offset_orientation_h`] === 'end' ? 'end' : 'start';
-    const orientV = s[`${p}offset_orientation_v`] === 'end' ? 'end' : 'start';
-    const x = toPx(get(s, orientH === 'end' ? `${p}offset_x_end` : `${p}offset_x`, bp), W);
-    const y = toPx(get(s, orientV === 'end' ? `${p}offset_y_end` : `${p}offset_y`, bp), 800);
+    const orientH = s[`${o}offset_orientation_h`] === 'end' ? 'end' : 'start';
+    const orientV = s[`${o}offset_orientation_v`] === 'end' ? 'end' : 'start';
+    const x = toPx(get(s, orientH === 'end' ? `${o}offset_x_end` : `${o}offset_x`, bp), W);
+    const y = toPx(get(s, orientV === 'end' ? `${o}offset_y_end` : `${o}offset_y`, bp), 800);
     const wRaw = isContainer ? get(s, 'width', bp) : get(s, '_element_custom_width', bp);
     let w = toPx(wRaw, W) ?? (bp === 'desktop' ? size.w : undefined);
     const rot = Number((get(s, `${p}transform_rotateZ_effect`, bp) as { size?: number } | undefined)?.size);
@@ -299,6 +318,12 @@ function freeFrames(s: Settings, isContainer: boolean, ctx: Ctx, size: { w?: num
       ...(isYes(s[`${p}transform_flipX_effect`]) ? { flipX: true } : {}),
       ...(isYes(s[`${p}transform_flipY_effect`]) ? { flipY: true } : {}),
     };
+    if (stretch) Object.assign(f, { anchorX: 'left', x: 0, w: W, stretch: true });
+    if (isContainer) {
+      const minH = get(s, 'min_height', bp) as { unit?: string; size?: number | string } | undefined;
+      const h = minH?.unit === 'px' && Number(minH.size) > 0 ? Number(minH.size) : prev?.h ?? 100;
+      Object.assign(f, { h: Math.round(h), autoHeight: true });
+    }
     frames[bp] = f;
     prev = f;
   }
@@ -325,13 +350,85 @@ function base<T extends Node['type']>(el: ElementorElement, type: T, parent: str
 /** Converte um elemento e os filhos. Devolve os ids criados (um widget pode dar vários). */
 function convertElement(el: ElementorElement, parent: string, ctx: Ctx, sectionId: string): string[] {
   const s = el.settings ?? {};
+  if (hiddenByCss(s)) { bump(ctx.report.ignorados, `${el.widgetType ?? el.elType} escondido por CSS`); return []; }
   if (el.elType === 'container' || el.elType === 'section' || el.elType === 'column') {
-    return [convertContainer(el, parent, ctx, sectionId)];
+    return [classesAndCss(el, convertContainer(el, parent, ctx, sectionId), ctx)];
   }
   if (el.elType !== 'widget' || !el.widgetType) return [];
   const created = convertWidget(el, s, parent, ctx, sectionId);
-  if (created.length) bump(ctx.report.convertidos, el.widgetType);
+  if (created.length) {
+    bump(ctx.report.convertidos, el.widgetType);
+    classesAndCss(el, created[0], ctx);
+  }
   return created;
+}
+
+const sameColor = (a: string | undefined, b: string | undefined) => {
+  const hex = (c: string) => {
+    const t = c.trim().toLowerCase();
+    const short = t.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/);
+    if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
+    const rgb = t.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/);
+    if (rgb && (rgb[4] === undefined || Number(rgb[4]) === 1)) return `#${[rgb[1], rgb[2], rgb[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+    return t.replace(/^(#[0-9a-f]{6})ff$/, '$1');
+  };
+  return !!a && !!b && hex(a) === hex(b);
+};
+
+/**
+ * Secções que só têm um texto da cor da página, sem fundo em nenhum aparelho nem classes
+ * (ex.: um título branco sobre branco no fim de muitos convites): no original não se viam.
+ * Só neste caso: noutros sítios o fundo pode vir de vídeo, slideshow ou CSS que não vemos.
+ */
+function dropInvisibleTexts(ctx: Ctx, root: string[], pageBg: Fill | undefined) {
+  const pageColor = !pageBg ? '#ffffff' : pageBg.kind === 'color' ? pageBg.color : undefined;
+  if (!pageColor) return;
+  const plainBox = (n: Node) => !n.className && BREAKPOINTS.every((bp) => !n.style[bp]?.background || n.style[bp]!.background!.kind === 'none');
+  for (const secId of root) {
+    const sec = ctx.nodes[secId] as NodeOf<'section'>;
+    if (!plainBox(sec)) continue;
+    // desce pelos contentores sem fundo até ao único texto
+    let n: Node | undefined = sec;
+    const chain: Node[] = [];
+    while (n && (n.type === 'section' || n.type === 'container') && n.children.length === 1 && plainBox(n)) {
+      chain.push(n);
+      n = ctx.nodes[n.children[0]];
+    }
+    if (!n || n.type !== 'text' || !plainBox(n)) continue;
+    const colors = BREAKPOINTS.map((bp) => n!.style[bp]?.color).filter(Boolean);
+    if (!colors.length || !colors.every((c) => sameColor(c, pageColor))) continue;
+    delete ctx.nodes[n.id];
+    (chain[chain.length - 1] as NodeOf<'container'>).children = [];
+    for (const c of chain.slice(1)) delete ctx.nodes[c.id];
+    sec.children = [];
+    bump(ctx.report.ignorados, 'texto da cor do fundo (invisível)');
+  }
+}
+
+/** CSS do elemento que só o esconde ("selector { display: none }"): nunca aparecia no convite. */
+const hiddenByCss = (s: Settings) =>
+  typeof s.custom_css === 'string' && /^\s*selector\s*\{\s*display\s*:\s*none\s*;?\s*\}\s*$/i.test(s.custom_css);
+
+// widgets cujo CSS era para o HTML do próprio plugin (substituídos por blocos nossos)
+const CSS_OF_REPLACED_WIDGETS = new Set(['eael-post-grid', 'pp-formidable-forms', 'html']);
+
+/**
+ * Classes do elemento (Avançado > Classes CSS) e o seu CSS próprio (Elementor Pro), que
+ * passa para o CSS adicional da página com "selector" trocado por uma classe do elemento.
+ */
+function classesAndCss(el: ElementorElement, nodeId: string, ctx: Ctx): string {
+  const s = el.settings ?? {};
+  const node = ctx.nodes[nodeId];
+  if (!node) return nodeId;
+  const classes = cleanClassName(String(s.css_classes ?? s._css_classes ?? '')).split(' ').filter(Boolean);
+  const css = typeof s.custom_css === 'string' ? s.custom_css.trim() : '';
+  if (css && !CSS_OF_REPLACED_WIDGETS.has(el.widgetType ?? '')) {
+    const own = `lx-${el.id}`;
+    classes.push(own);
+    ctx.css.push(css.replace(/\bselector\b/g, `.${own}`));
+  }
+  if (classes.length) node.className = [...new Set(classes)].join(' ');
+  return nodeId;
 }
 
 function containerLayout(s: Settings, ctx: Ctx, top: boolean): RStyle {
@@ -361,6 +458,18 @@ function containerLayout(s: Settings, ctx: Ctx, top: boolean): RStyle {
       const width = sliderToLength(get(s, 'width', bp));
       st.width = width ?? (bp === 'desktop' ? '100%' : undefined);
       if (cw === 'boxed') st.maxWidth = sliderToLength(get(s, 'boxed_width', bp));
+      else if (cw !== 'full') {
+        // sem content_width = "boxed" (valor por omissão): o conteúdo fica numa caixa centrada
+        // com boxed_width; em % equivale a margens interiores iguais dos dois lados
+        const bw = get(s, 'boxed_width', bp) as { unit?: string; size?: number | string } | undefined;
+        const pct = bw?.unit === '%' ? Number(bw.size) : NaN;
+        if (pct > 0 && pct < 100) {
+          const side = Math.round(((100 - pct) / 200) * ctx.sectionWidth[bp]);
+          const prevPad = BREAKPOINTS.slice(0, BREAKPOINTS.indexOf(bp) + 1).reverse()
+            .map((b) => dimensions(get(s, 'padding', b), 16, ctx.sectionWidth[b])).find(Boolean) ?? kitPad;
+          st.padding = [prevPad[0], prevPad[1] + side, prevPad[2], prevPad[3] + side];
+        }
+      }
     } else if (s.content_width !== 'full') {
       st.maxWidth = sliderToLength(get(s, 'boxed_width', bp));
     }
@@ -412,13 +521,16 @@ function convertContainer(el: ElementorElement, parent: string | null, ctx: Ctx,
       node.position = 'free';
       node.frame = frames;
       node.parent = sectionId;
-      ctx.report.avisos.push(`contentor ${el.id} com posição absoluta: posição aproximada`);
+      // largura toda + altura pelo conteúdo reproduz o Elementor; com largura própria, é aproximado
+      if (!frames.desktop.stretch) ctx.report.avisos.push(`contentor ${el.id} com posição absoluta: posição aproximada`);
     }
   }
   const secId = top ? node.id : sectionId!;
   const children: string[] = [];
   for (const child of el.elements ?? []) {
-    for (const id of convertElement(child, node.id, ctx, secId)) {
+    const ids = convertElement(child, node.id, ctx, secId);
+    if (child.elType === 'widget' && child.settings?._element_width !== 'initial') autoWidthInRows(style, ids.map((id) => ctx.nodes[id]));
+    for (const id of ids) {
       const n = ctx.nodes[id];
       // elementos livres ficam sempre na secção (as posições são relativas a ela)
       if (n.position === 'free' && node.id !== secId) {
@@ -430,6 +542,27 @@ function convertContainer(el: ElementorElement, parent: string | null, ctx: Ctx,
   (node as NodeOf<'container'>).children.push(...children);
   if (cover) ctx.inCover = false;
   return node.id;
+}
+
+/**
+ * No Elementor, um widget num contentor em linha tem a largura do conteúdo (só ocupa a linha
+ * toda numa coluna). Os nossos widgets compostos (caixas de ícone, listas...) vêm com 100%:
+ * nos aparelhos em que o pai está em linha passam a "auto".
+ */
+function autoWidthInRows(parent: RStyle, nodes: Node[]) {
+  const resolved = (n: Node, bp: Breakpoint) =>
+    BREAKPOINTS.slice(0, BREAKPOINTS.indexOf(bp) + 1).reduce<Style['width']>((w, b) => n.style[b]?.width ?? w, undefined);
+  for (const n of nodes) {
+    if (!n || n.position === 'free') continue;
+    const original = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, resolved(n, bp)])) as Record<Breakpoint, Style['width']>;
+    let dir = 'column';
+    for (const bp of BREAKPOINTS) {
+      dir = parent[bp]?.direction ?? dir;
+      if (original[bp] !== '100%') continue;
+      const want = dir === 'row' ? 'auto' : '100%';
+      if (resolved(n, bp) !== want) n.style[bp] = { ...n.style[bp], width: want };
+    }
+  }
 }
 
 function textStyle(s: Settings, ctx: Ctx, prefix: string, colorKey: string, alignKey: string): RStyle {
@@ -932,12 +1065,14 @@ export function convertElementorPage(post: WpPost, wp: WordPressData, opts: Conv
   const kit = readKit(wp.kit);
   const boxed = Number((kit.raw.container_width as { size?: number } | undefined)?.size ?? 1140) || 1140;
   const ctx: Ctx = {
-    wp, kit, nodes: {}, report, assetMap: opts.assetMap ?? {},
+    wp, kit, nodes: {}, report, assetMap: opts.assetMap ?? {}, css: [],
     sectionWidth: { desktop: BREAKPOINT_CANVAS.desktop, tablet: BREAKPOINT_CANVAS.tablet, mobile: BREAKPOINT_CANVAS.mobile },
   };
 
   const data = JSON.parse(post.meta._elementor_data) as ElementorElement[];
   const root: string[] = [];
+  /** Secções que tinham elementos no original. */
+  const hadContent = new Set<string>();
   for (const el of data) {
     if (el.elType === 'widget') {
       // widget solto na raiz: embrulha numa secção
@@ -952,19 +1087,51 @@ export function convertElementorPage(post: WpPost, wp: WordPressData, opts: Conv
       const id = convertContainer(el, null, ctx, null);
       const sec = ctx.nodes[id] as NodeOf<'section'>;
       if (!sec.props.cover && sec.children.length === 0) { delete ctx.nodes[id]; bump(ctx.report.ignorados, 'contentor fixo (música)'); continue; }
-      root.push(id);
+      root.push(classesAndCss(el, id, ctx));
       continue;
     }
-    root.push(convertContainer(el, null, ctx, null));
+    if (hiddenByCss(el.settings ?? {})) { bump(ctx.report.ignorados, 'secção escondida por CSS'); continue; }
+    const id = classesAndCss(el, convertContainer(el, null, ctx, null), ctx);
+    if ((el.elements ?? []).length > 0) hadContent.add(id);
+    root.push(id);
   }
 
-  // secções vazias (ex.: só tinham o script da capa) saem
+  const pageSettings = (post.meta._elementor_page_settings ? parsePhpOrJson(post.meta._elementor_page_settings) : null) ?? {};
+  const pageBg = withOverlay(background(pageSettings, 'background', ctx, 'desktop'), pageSettings, ctx)
+    ?? background(kit.raw, 'body_background', ctx, 'desktop');
+
+  // textos da cor do fundo onde estão (ex.: um título branco sobre branco no fim de muitos
+  // convites): no original não se viam
+  dropInvisibleTexts(ctx, root, pageBg);
+
+  // secções vazias saem: as que não têm fundo, e as que só tinham o que a conversão absorveu
+  // (o QR code do "ver no telemóvel", scripts) — dessas fica só a que tem fotografia ou
+  // gradiente, que é conteúdo. As faixas de cor que já eram vazias no original ficam.
   const finalRoot = root.filter((id) => {
     const sec = ctx.nodes[id] as NodeOf<'section'>;
-    if (sec.children.length > 0 || sec.style.desktop.background) return true;
+    if (sec.children.length > 0) return true;
+    const bg = sec.style.desktop.background?.kind;
+    const keep = hadContent.has(id) ? bg === 'image' || bg === 'gradient' : !!bg && bg !== 'none';
+    if (keep) return true;
+    bump(ctx.report.ignorados, 'secção vazia depois da conversão');
     delete ctx.nodes[id];
     return false;
   });
+
+  // convites "só para telemóvel": no Elementor tudo estava escondido no computador menos o QR
+  // code. O bloqueio no computador (nativo) já mostra o QR ao convidado; o conteúdo passa a
+  // aparecer no computador, para se poder editar e para o convite funcionar sem bloqueio.
+  if (ctx.desktopLock && finalRoot.length && finalRoot.every((id) => ctx.nodes[id].style.desktop.hidden)) {
+    for (const n of Object.values(ctx.nodes)) {
+      const { desktop, tablet, mobile } = n.style;
+      if (desktop.hidden && (tablet?.hidden === false || mobile?.hidden === false)) {
+        delete desktop.hidden;
+        // o tablet herdava o "escondido" do computador: fica com o valor que tinha
+        if (tablet?.hidden === undefined) n.style.tablet = { ...tablet, hidden: true };
+      }
+    }
+    bump(report.ignorados, 'escondido no computador (só telemóvel): passa a aparecer');
+  }
 
   const theme = deriveTheme(ctx.nodes, kit);
   tokenize(ctx.nodes, theme);
@@ -976,12 +1143,10 @@ export function convertElementorPage(post: WpPost, wp: WordPressData, opts: Conv
   report.fontesPersonalizadas = [...new Set(customFonts.map((f) => f.family))];
 
   // fundo da página: definições da página (PHP serializado) ou, na falta delas, o fundo global do tema
-  const pageSettings = (post.meta._elementor_page_settings ? parsePhpOrJson(post.meta._elementor_page_settings) : null) ?? {};
-  if (typeof pageSettings.custom_css === 'string' && hasDesignCss(pageSettings.custom_css)) {
-    report.avisos.push('CSS personalizado da página não importado (efeitos feitos à mão: rever no editor)');
-  }
-  const pageBg = withOverlay(background(pageSettings, 'background', ctx, 'desktop'), pageSettings, ctx)
-    ?? background(kit.raw, 'body_background', ctx, 'desktop');
+  // CSS adicional: o da página (se fizer mais do que evitar o deslocamento horizontal) e o dos elementos
+  const pageCss = typeof pageSettings.custom_css === 'string' && hasDesignCss(pageSettings.custom_css) ? pageSettings.custom_css.trim() : '';
+  const customCss = [pageCss, ...ctx.css].filter(Boolean).join('\n\n');
+  if (customCss) report.cssPersonalizado = (customCss.match(/\{/g) ?? []).length;
 
   if (ctx.music) report.musica = ctx.music;
   report.nos = Object.keys(ctx.nodes).length;
@@ -995,6 +1160,7 @@ export function convertElementorPage(post: WpPost, wp: WordPressData, opts: Conv
       contentWidth: boxed,
       ...(ctx.music ? { music: { src: ctx.music, autoplay: true } } : {}),
       ...(ctx.desktopLock ? { desktopLock: true } : {}),
+      ...(customCss ? { customCss } : {}),
     },
     root: finalRoot,
     nodes: ctx.nodes,

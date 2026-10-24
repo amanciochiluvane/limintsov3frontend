@@ -6,6 +6,7 @@
 // largura mostra exatamente o que um telemóvel mostra, sem iframes.
 import type { Breakpoint, Fill, Frame, InviteDoc, Node, Spacing, Style, Theme } from '../documento/schema';
 import { BREAKPOINT_MAX } from '../documento/schema';
+import { scopeCss } from './customCss';
 import { corsSafeUrl } from './media';
 
 export const nodeClass = (id: string) => `inv-n-${id}`;
@@ -61,6 +62,7 @@ function boxDecls(s: Style, decls: Decls) {
   if (s.margin) decls.margin = spacing(s.margin);
   if (s.alignSelf) decls['align-self'] = ALIGN[s.alignSelf];
   if (s.grow !== undefined) decls['flex-grow'] = String(s.grow);
+  if (s.order !== undefined) decls.order = String(s.order);
   if (s.background) decls.background = fillToCss(s.background);
   if (s.color) decls.color = color(s.color);
   if (s.opacity !== undefined) decls.opacity = String(s.opacity);
@@ -102,11 +104,15 @@ function frameDecls(f: Frame, decls: Decls) {
     decls.top = `${f.y}px`;
     decls.bottom = 'auto';
   }
-  decls.width = `${f.w}px`;
-  decls.height = `${f.h}px`;
+  decls.width = f.stretch ? 'auto' : `${f.w}px`;
+  decls.height = f.autoHeight ? 'auto' : `${f.h}px`;
   decls['z-index'] = String(f.z);
   const flip = `${f.flipX ? ' scaleX(-1)' : ''}${f.flipY ? ' scaleY(-1)' : ''}`;
-  if (f.anchorX === 'left') {
+  if (f.stretch) {
+    decls.left = '0';
+    decls.right = '0';
+    decls.transform = `rotate(${f.rotation}deg)${flip}`;
+  } else if (f.anchorX === 'left') {
     decls.left = `${f.x}px`;
     decls.right = 'auto';
     decls.transform = `rotate(${f.rotation}deg)${flip}`;
@@ -225,6 +231,8 @@ export function documentCss(doc: InviteDoc): string {
     if (rules) parts.push(`@container inv (max-width:${BREAKPOINT_MAX[bp]}px){${rules}}`);
   }
   parts.push(hiddenRules(nodes));
+  // por último: o CSS adicional pode ajustar o que está acima
+  parts.push(scopeCss(doc.page.customCss));
   return parts.join('\n');
 }
 

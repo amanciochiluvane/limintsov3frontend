@@ -6,14 +6,15 @@ import { resolveFrame } from '../../documento/responsive';
 import { measureNode } from '../canvas/geometry';
 import { reorderZ, resetFrameOverride, sectionOf, setFrame, setNodeField, setPositionMode, setStyle } from '../state/ops';
 import { useEditor, useEditorStore } from '../state/store';
-import { Group, NumberField, Row, Segmented, Select, TextField, Toggle } from './controls';
+import { BpFlag, Group, NumberField, Row, Segmented, Select, TextField, Toggle, useStyleField } from './controls';
 
 const BP_LABEL: Record<Breakpoint, string> = { desktop: 'Computador', tablet: 'Tablet', mobile: 'Telemóvel' };
 const BP_ICON = { desktop: <LuMonitor size={13} />, tablet: <LuTablet size={13} />, mobile: <LuSmartphone size={13} /> };
 
 export function AdvancedTab({ node }: { node: Node }) {
   const store = useEditorStore();
-  const field = (name: 'name' | 'locked', value: unknown) => setNodeField(store.getState().ydoc, [node.id], name, value);
+  const advanced = useEditor((s) => s.advanced);
+  const field = (name: 'name' | 'locked' | 'className', value: unknown) => setNodeField(store.getState().ydoc, [node.id], name, value);
   return (
     <>
       {node.type !== 'section' && <PositionGroup node={node} />}
@@ -22,6 +23,9 @@ export function AdvancedTab({ node }: { node: Node }) {
       <Group title="Camada">
         <Row label="Nome"><TextField value={node.name ?? ''} onChange={(v) => field('name', v.trim() || undefined)} placeholder="Nome nas camadas" /></Row>
         <Row label="Bloquear"><Toggle value={!!node.locked} onChange={(v) => field('locked', v || undefined)} /></Row>
+        {advanced && (
+          <Row label="Classes CSS"><TextField value={node.className ?? ''} onChange={(v) => field('className', v.trim() || undefined)} placeholder="ex.: cartao-dourado" /></Row>
+        )}
       </Group>
     </>
   );
@@ -47,13 +51,19 @@ function PositionGroup({ node }: { node: Node }) {
     setPositionMode(st.ydoc, st.doc, node.id, mode, measured);
   };
 
-  const setF = (patch: Partial<Frame>) => f && setFrame(store.getState().ydoc, node.id, bp, { ...f, ...patch });
+  const setF = (patch: Partial<Frame>) => {
+    if (!f) return;
+    const next = { ...f, ...patch };
+    for (const k of Object.keys(next) as (keyof Frame)[]) if (next[k] === undefined) delete next[k];
+    setFrame(store.getState().ydoc, node.id, bp, next);
+  };
 
   return (
     <Group title="Posição">
       <Row label="Modo">
         <Segmented value={node.position} onChange={toggleMode} options={[{ value: 'flow', label: 'No fluxo' }, { value: 'free', label: 'Livre' }]} />
       </Row>
+      {node.position === 'flow' && <OrderRow id={node.id} />}
       <div className="ed-hint" style={{ marginTop: -2 }}>
         {node.position === 'flow' ? 'Segue a ordem dos outros elementos e adapta-se sozinho a cada ecrã.' : 'Posicionado à mão dentro da secção — ideal para flores, anéis e outras decorações.'}
       </div>
@@ -91,9 +101,13 @@ function PositionGroup({ node }: { node: Node }) {
           <div className="ed-grid2" style={{ marginBottom: 8 }}>
             <NumberField value={f.x} onChange={(x) => setF({ x: x ?? 0 })} scrubLabel="X" />
             <NumberField value={f.y} onChange={(y) => setF({ y: y ?? 0 })} scrubLabel={f.anchorY === 'bottom' ? '↧' : 'Y'} />
-            <NumberField value={f.w} onChange={(w) => setF({ w: Math.max(8, w ?? 8) })} scrubLabel="L" min={8} />
-            <NumberField value={f.h} onChange={(h) => setF({ h: Math.max(8, h ?? 8) })} scrubLabel="A" min={8} />
+            <NumberField value={f.w} onChange={(w) => setF({ w: Math.max(8, w ?? 8), stretch: undefined })} scrubLabel="L" min={8} />
+            <NumberField value={f.h} onChange={(h) => setF({ h: Math.max(8, h ?? 8), autoHeight: undefined })} scrubLabel="A" min={8} />
           </div>
+          <Row label="Largura da secção"><Toggle value={!!f.stretch} onChange={(on) => setF({ stretch: on || undefined })} /></Row>
+          {node.type === 'container' && (
+            <Row label="Altura automática"><Toggle value={!!f.autoHeight} onChange={(on) => setF({ autoHeight: on || undefined })} /></Row>
+          )}
           <Row label="Rotação"><NumberField value={f.rotation} onChange={(rotation) => setF({ rotation: rotation ?? 0 })} min={-180} max={180} unit="°" /></Row>
           <Row label="Espelhar">
             <button className={`ed-icon-btn sm${f.flipX ? ' on' : ''}`} title="Horizontal" onClick={() => setF({ flipX: !f.flipX })}><LuFlipHorizontal2 size={15} /></button>
@@ -138,6 +152,18 @@ function AnimationGroup({ node }: { node: Node }) {
       </Row>
       <div className="ed-hint">As animações veem-se na pré-visualização e no convite publicado.</div>
     </Group>
+  );
+}
+
+/** Ordem entre os irmãos neste aparelho (ex.: a foto antes do texto só no telemóvel). */
+function OrderRow({ id }: { id: string }) {
+  const order = useStyleField([id], 'order');
+  const value = !order.value ? 'normal' : order.value < 0 ? 'first' : 'last';
+  return (
+    <Row label="Ordem" flag={<BpFlag field={order} />}>
+      <Segmented value={value} onChange={(v) => order.set(v === 'first' ? -99999 : v === 'last' ? 99999 : order.overridden || order.source === null ? undefined : 0)}
+        options={[{ value: 'normal', label: 'Normal' }, { value: 'first', label: 'Primeiro' }, { value: 'last', label: 'Último' }]} />
+    </Row>
   );
 }
 

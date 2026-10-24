@@ -67,13 +67,13 @@ function LoadedEditor({ convite, evento, eu, onBack }: { convite: ConviteDTO; ev
     return <FullMessage text="Este convite foi atualizado noutro lado (por exemplo, uma versão restaurada). Recarregue para continuar com a versão mais recente." action={{ label: 'Recarregar', onClick: () => window.location.reload() }} />;
   }
   return (
-    <EditorSession convite={convite} evento={evento} onBack={onBack}
+    <EditorSession convite={convite} evento={evento} onBack={onBack} advanced={!!eu?.admin}
       ydoc={conn.kind === 'ready' ? conn.ydoc : undefined} provider={conn.kind === 'ready' ? conn.provider : null} />
   );
 }
 
-function EditorSession({ convite, evento, onBack, ydoc, provider }: {
-  convite: ConviteDTO; evento: EventoContexto; onBack: () => void;
+function EditorSession({ convite, evento, onBack, ydoc, provider, advanced }: {
+  convite: ConviteDTO; evento: EventoContexto; onBack: () => void; advanced: boolean;
   /** Documento já sincronizado com o servidor de colaboração (ausente: grava pela API). */
   ydoc?: Y.Doc; provider: HocuspocusProvider | null;
 }) {
@@ -83,11 +83,11 @@ function EditorSession({ convite, evento, onBack, ydoc, provider }: {
 
   const store = useMemo<EditorStore | Error>(() => {
     try {
-      return createEditorStore(migrateDocument(convite.documento), eventoToContext(evento), ydoc);
+      return createEditorStore(migrateDocument(convite.documento), eventoToContext(evento), ydoc, { advanced });
     } catch (e) {
       return e as Error;
     }
-  }, [convite, evento, ydoc]);
+  }, [convite, evento, ydoc, advanced]);
 
   const adapter = useMemo<PersistenceAdapter>(() => ({
     save: async (doc) => {

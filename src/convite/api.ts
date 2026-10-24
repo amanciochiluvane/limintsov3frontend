@@ -41,7 +41,7 @@ export interface ConviteDTO {
 }
 
 /** Como a pessoa aparece aos outros na edição em tempo real. */
-export interface Eu { nome: string }
+export interface Eu { nome: string; admin?: boolean }
 
 export interface TemplateResumo {
   id: number;

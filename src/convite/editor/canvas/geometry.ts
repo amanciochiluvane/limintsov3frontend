@@ -44,6 +44,23 @@ export function withTop(f: Frame, top: number, sectionHeight: number): Frame {
 }
 
 /** Caixa (não rodada) de um nó livre em coordenadas da prancheta. */
+/**
+ * Frame tal como aparece na tela: "largura da secção" e "altura pelo conteúdo" passam a
+ * valores concretos (o que o editor precisa para mover, alinhar e desenhar a seleção).
+ */
+export function effectiveFrame(f: Frame, sectionWidth: number, measuredHeight?: number): Frame {
+  let out = f;
+  if (f.stretch) out = { ...out, anchorX: 'left', x: 0, w: sectionWidth };
+  if (f.autoHeight && measuredHeight) out = { ...out, h: measuredHeight };
+  return out;
+}
+
+/** Sem "largura da secção" nem "altura pelo conteúdo" (ao redimensionar à mão). */
+export function fixedFrame(f: Frame): Frame {
+  const { stretch: _s, autoHeight: _a, ...rest } = f;
+  return rest;
+}
+
 export function frameBox(f: Frame, section: Rect): Rect {
   return { x: section.x + frameLeft(f, section.w), y: section.y + frameTop(f, section.h), w: f.w, h: f.h };
 }

@@ -139,7 +139,7 @@ export function setProps(ydoc: Y.Doc, ids: string[], patch: Record<string, unkno
   });
 }
 
-export function setNodeField(ydoc: Y.Doc, ids: string[], field: 'name' | 'locked' | 'animation', value: unknown) {
+export function setNodeField(ydoc: Y.Doc, ids: string[], field: 'name' | 'locked' | 'animation' | 'className', value: unknown) {
   tx(ydoc, () => {
     for (const id of ids) {
       const m = getNode(ydoc, id);

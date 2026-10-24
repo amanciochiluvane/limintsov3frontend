@@ -58,7 +58,8 @@ function LoadedTemplate({ initial, onBack, ydoc, provider }: { initial: LoadedTe
   const id = useRef(initial.id);
   const [meta, setMeta] = useState({ nome: initial.nome, categoria: initial.categoria ?? '' });
   const [askMeta, setAskMeta] = useState(initial.id === null);
-  const store = useMemo(() => createEditorStore(initial.doc, SAMPLE_CONTEXT, ydoc), [initial, ydoc]);
+  // templates: só a equipa os edita
+  const store = useMemo(() => createEditorStore(initial.doc, SAMPLE_CONTEXT, ydoc, { advanced: true }), [initial, ydoc]);
 
   // sem tempo real: grava pela API, só depois de o template existir (a primeira gravação pede nome)
   const adapter = useMemo<PersistenceAdapter>(() => ({

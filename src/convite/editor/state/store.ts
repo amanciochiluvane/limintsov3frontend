@@ -37,6 +37,8 @@ export interface EditorState {
   undoManager: Y.UndoManager;
   doc: InviteDoc;
   context: InviteContext;
+  /** Opções avançadas (CSS adicional, classes): só para a equipa. */
+  advanced: boolean;
 
   selection: string[];
   hoverId: string | null;
@@ -85,7 +87,7 @@ export interface EditorState {
 
 export type EditorStore = StoreApi<EditorState>;
 
-export function createEditorStore(initial: InviteDoc, context: InviteContext, ydoc = new Y.Doc()): EditorStore {
+export function createEditorStore(initial: InviteDoc, context: InviteContext, ydoc = new Y.Doc(), opts: { advanced?: boolean } = {}): EditorStore {
   if (readDoc(ydoc) === null) writeDoc(ydoc, initial);
 
   const r = docRoot(ydoc);
@@ -99,6 +101,7 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
     undoManager,
     doc: readDoc(ydoc)!,
     context,
+    advanced: !!opts.advanced,
     selection: [],
     hoverId: null,
     editingTextId: null,

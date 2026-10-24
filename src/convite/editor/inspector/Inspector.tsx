@@ -86,6 +86,7 @@ function PageSettings({ onClose }: { onClose?: () => void }) {
         </Group>
         <OpeningSettings />
         <MusicSettings />
+        <CustomCssSettings />
         <div className="ed-insp-empty">
           <LuMousePointer2 size={22} />
           <h4>Nada selecionado</h4>
@@ -162,6 +163,33 @@ function OpeningSettings() {
           ? <>O convidado vê o envelope fechado com o seu nome e toca para o abrir; a música começa nesse toque. <code>{'{{convidado.nome}}'}</code> e <code>{'{{protagonistas.iniciais}}'}</code> mudam para cada convidado.</>
           : 'Antes do convite, o convidado vê um envelope fechado com o seu nome e abre-o com um toque.'}
       </div>
+    </Group>
+  );
+}
+
+/** CSS adicional da página (equipa): efeitos que o editor não tem, presos ao convite. */
+function CustomCssSettings() {
+  const store = useEditorStore();
+  const advanced = useEditor((s) => s.advanced);
+  const page = useEditor((s) => s.doc.page);
+  if (!advanced && !page.customCss) return null;
+  return (
+    <Group title="CSS adicional" defaultOpen={false}>
+      {advanced ? (
+        <>
+          <textarea
+            className="ed-input ed-code"
+            rows={10}
+            spellCheck={false}
+            value={page.customCss ?? ''}
+            placeholder={'.minha-classe {\n  border-radius: 24px;\n}'}
+            onChange={(e) => setPage(store.getState().ydoc, { ...page, customCss: e.target.value || undefined })}
+          />
+          <div className="ed-hint">Aplica-se só a este convite. Use as classes de cada elemento (Avançado › Camada) ou <code>body</code> para o convite inteiro. Endereços só com https.</div>
+        </>
+      ) : (
+        <div className="ed-hint" style={{ marginTop: 0 }}>Este convite tem efeitos feitos à mão pela equipa Limintso.</div>
+      )}
     </Group>
   );
 }

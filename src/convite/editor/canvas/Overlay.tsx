@@ -42,10 +42,11 @@ export function Overlay(p: Props) {
   const zoom = useEditor((s) => s.zoom);
   const bp = useEditor((s) => s.breakpoint);
   const editingTextId = useEditor((s) => s.editingTextId);
+  const peers = useEditor((s) => s.peers);
   const [, remeasure] = useReducer((n: number) => n + 1, 0);
 
   // medições dependem do DOM já desenhado
-  useLayoutEffect(() => { remeasure(); }, [doc, selection, hoverId, zoom, bp, p.version]);
+  useLayoutEffect(() => { remeasure(); }, [doc, selection, hoverId, zoom, bp, p.version, peers]);
 
   const board = p.artboard();
   const boxOf = (id: string): Box | null => {
@@ -77,6 +78,13 @@ export function Overlay(p: Props) {
   return (
     <div className="ed-overlay">
       {hover && <div className="ed-hover-box" style={place(hover.rect, hover.rotation)} />}
+
+      {/* o que as outras pessoas têm selecionado, com a cor e o nome de cada uma */}
+      {peers.flatMap((peer) => peer.selection.map(boxOf).filter((b): b is Box => !!b).map((b, i) => (
+        <div key={`${peer.clientId}-${b.id}`} className="ed-peer-box" style={{ ...place(b.rect, b.rotation), ['--peer' as string]: peer.color }}>
+          {i === 0 && <span className="ed-peer-tag">{peer.name}</span>}
+        </div>
+      )))}
 
       {selected.map((b) => {
         const container = isContainer(b.node);

@@ -19,6 +19,23 @@ export interface TopbarProps {
   extra?: ReactNode;
 }
 
+/** Quem mais está a editar agora (edição em tempo real). */
+function Peers() {
+  const peers = useEditor((s) => s.peers);
+  if (peers.length === 0) return null;
+  const shown = peers.slice(0, 4);
+  return (
+    <div className="ed-peers" aria-label={`A editar agora: ${peers.map((p) => p.name).join(', ')}`}>
+      {shown.map((p) => (
+        <span key={p.clientId} className="ed-peer" style={{ background: p.color }} title={`${p.name} está a editar`}>
+          {p.name.trim().charAt(0).toUpperCase() || '?'}
+        </span>
+      ))}
+      {peers.length > shown.length && <span className="ed-peer more" title={peers.slice(4).map((p) => p.name).join(', ')}>+{peers.length - shown.length}</span>}
+    </div>
+  );
+}
+
 export function Topbar({ onBack, primaryAction, onVersions, extra }: TopbarProps) {
   const store = useEditorStore();
   const title = useEditor((s) => s.doc.meta.title);
@@ -57,6 +74,7 @@ export function Topbar({ onBack, primaryAction, onVersions, extra }: TopbarProps
           {status === 'offline' ? <LuCloudOff size={14} /> : status === 'saved' ? <LuCloud size={14} /> : <span className="dot" />}
           {STATUS[status]}
         </span>
+        <Peers />
       </div>
 
       <div className="ed-top-center">

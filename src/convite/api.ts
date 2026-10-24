@@ -35,7 +35,12 @@ export interface ConviteDTO {
   publicado_em: string | null;
   updated_at: string;
   url_publica: string;
+  /** Documento da edição em tempo real ("convite:<id>:<geração>"). */
+  colaboracao?: string;
 }
+
+/** Como a pessoa aparece aos outros na edição em tempo real. */
+export interface Eu { nome: string }
 
 export interface TemplateResumo {
   id: number;
@@ -83,9 +88,9 @@ export interface AssetDTO { id: number; tipo: string; categoria: string | null; 
 
 export const conviteApi = {
   doEvento: (eventoId: number | string) =>
-    api.get<{ convite: ConviteDTO | null; evento: EventoContexto }>(`/evento/${eventoId}`).then((r) => r.data),
+    api.get<{ convite: ConviteDTO | null; evento: EventoContexto; eu?: Eu }>(`/evento/${eventoId}`).then((r) => r.data),
   criar: (eventoId: number | string, body: { template_id?: number; documento?: InviteDoc }) =>
-    api.post<{ convite: ConviteDTO; evento: EventoContexto }>(`/evento/${eventoId}`, body).then((r) => r.data),
+    api.post<{ convite: ConviteDTO; evento: EventoContexto; eu?: Eu }>(`/evento/${eventoId}`, body).then((r) => r.data),
   guardar: (id: number, documento: InviteDoc, revisao: number) =>
     api.put<{ revisao: number; updated_at: string }>(`/${id}/documento`, { documento, revisao }).then((r) => r.data),
   ativarEditor: (eventoId: number | string, ativo: boolean) =>
@@ -103,7 +108,8 @@ export const conviteApi = {
 
   // gestão do catálogo (admin): inclui os templates em revisão
   templatesAdmin: () => api.get<TemplateAdmin[]>('/admin/templates').then((r) => r.data),
-  templateAdmin: (id: number) => api.get<TemplateAdmin & { documento: InviteDoc }>(`/admin/templates/${id}`).then((r) => r.data),
+  templateAdmin: (id: number) =>
+    api.get<TemplateAdmin & { documento: InviteDoc; colaboracao?: string; eu?: Eu }>(`/admin/templates/${id}`).then((r) => r.data),
   atualizarTemplate: (id: number, patch: TemplatePatch) =>
     api.patch<TemplateAdmin>(`/admin/templates/${id}`, patch).then((r) => r.data),
   miniaturaTemplate: (id: number, imagem: Blob) => {

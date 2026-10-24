@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { LuCheck, LuCopy, LuExternalLink, LuSend, LuX } from 'react-icons/lu';
-import { apiError, conviteApi, type ConviteDTO, type EventoContexto, type Versao } from '../api';
+import { apiError, conviteApi, type ConviteDTO, type Eu, type EventoContexto, type Versao } from '../api';
 import { createBlankDocument } from '../documento/factory';
 import { migrateDocument } from '../documento/migrations';
 import type { InviteDoc } from '../documento/schema';
@@ -10,6 +10,9 @@ import type { InviteContext } from '../documento/variables';
 import { EditorShell } from '../editor/EditorShell';
 import { ConflictError, useAutosave, type PersistenceAdapter } from '../editor/state/persistence';
 import { createEditorStore, type EditorStore } from '../editor/state/store';
+import { colorFor, useCollabConnection, useCollaboration, waitForSync } from '../editor/state/collab';
+import type { HocuspocusProvider } from '@hocuspocus/provider';
+import type * as Y from 'yjs';
 import { TemplatePicker } from './TemplatePicker';
 import '../editor/editor.css';
 
@@ -24,21 +27,21 @@ export function ConviteEditorPage({ eventoId, onBack }: { eventoId: number | str
     | { kind: 'loading' }
     | { kind: 'error'; message: string }
     | { kind: 'pick'; evento: EventoContexto }
-    | { kind: 'ready'; convite: ConviteDTO; evento: EventoContexto }
+    | { kind: 'ready'; convite: ConviteDTO; evento: EventoContexto; eu?: Eu }
   >({ kind: 'loading' });
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     conviteApi.doEvento(eventoId)
-      .then(({ convite, evento }) => setState(convite ? { kind: 'ready', convite, evento } : { kind: 'pick', evento }))
+      .then(({ convite, evento, eu }) => setState(convite ? { kind: 'ready', convite, evento, eu } : { kind: 'pick', evento }))
       .catch((e) => setState({ kind: 'error', message: apiError(e) }));
   }, [eventoId]);
 
   const create = async (body: { template_id?: number; documento?: InviteDoc }) => {
     setCreating(true);
     try {
-      const { convite, evento } = await conviteApi.criar(eventoId, body);
-      setState({ kind: 'ready', convite, evento });
+      const { convite, evento, eu } = await conviteApi.criar(eventoId, body);
+      setState({ kind: 'ready', convite, evento, eu });
     } catch (e) {
       setState({ kind: 'error', message: apiError(e) });
     } finally {
@@ -52,21 +55,39 @@ export function ConviteEditorPage({ eventoId, onBack }: { eventoId: number | str
     const title = state.evento.protagonistas.join(' & ') || 'Convite';
     return <TemplatePicker busy={creating} onBack={onBack} onBlank={() => create({ documento: createBlankDocument(title) })} onPick={(t) => create({ template_id: t.id })} />;
   }
-  return <LoadedEditor convite={state.convite} evento={state.evento} onBack={onBack} />;
+  return <LoadedEditor convite={state.convite} evento={state.evento} eu={state.eu} onBack={onBack} />;
 }
 
-function LoadedEditor({ convite, evento, onBack }: { convite: ConviteDTO; evento: EventoContexto; onBack: () => void }) {
+/** Liga à edição em tempo real (se possível) e abre o editor. */
+function LoadedEditor({ convite, evento, eu, onBack }: { convite: ConviteDTO; evento: EventoContexto; eu?: Eu; onBack: () => void }) {
+  const me = useMemo(() => ({ name: eu?.nome ?? 'Eu', color: colorFor(eu?.nome ?? 'Eu') }), [eu]);
+  const conn = useCollabConnection(convite.colaboracao, me);
+  if (conn.kind === 'connecting') return <FullMessage text="A abrir o editor…" />;
+  if (conn.kind === 'stale') {
+    return <FullMessage text="Este convite foi atualizado noutro lado (por exemplo, uma versão restaurada). Recarregue para continuar com a versão mais recente." action={{ label: 'Recarregar', onClick: () => window.location.reload() }} />;
+  }
+  return (
+    <EditorSession convite={convite} evento={evento} onBack={onBack}
+      ydoc={conn.kind === 'ready' ? conn.ydoc : undefined} provider={conn.kind === 'ready' ? conn.provider : null} />
+  );
+}
+
+function EditorSession({ convite, evento, onBack, ydoc, provider }: {
+  convite: ConviteDTO; evento: EventoContexto; onBack: () => void;
+  /** Documento já sincronizado com o servidor de colaboração (ausente: grava pela API). */
+  ydoc?: Y.Doc; provider: HocuspocusProvider | null;
+}) {
   const revisao = useRef(convite.revisao);
   const [dialog, setDialog] = useState<null | 'publish' | 'versions'>(null);
   const [conflict, setConflict] = useState<{ documento: InviteDoc; revisao: number } | null>(null);
 
   const store = useMemo<EditorStore | Error>(() => {
     try {
-      return createEditorStore(migrateDocument(convite.documento), eventoToContext(evento));
+      return createEditorStore(migrateDocument(convite.documento), eventoToContext(evento), ydoc);
     } catch (e) {
       return e as Error;
     }
-  }, [convite, evento]);
+  }, [convite, evento, ydoc]);
 
   const adapter = useMemo<PersistenceAdapter>(() => ({
     save: async (doc) => {
@@ -85,7 +106,10 @@ function LoadedEditor({ convite, evento, onBack }: { convite: ConviteDTO; evento
   }), [convite.id]);
 
   const storeOk = store instanceof Error ? null : store;
-  const flush = useAutosave(storeOk!, storeOk ? adapter : null);
+  // em tempo real o servidor grava; sem ligação em tempo real, grava pela API
+  const flushApi = useAutosave(storeOk!, storeOk && !provider ? adapter : null);
+  useCollaboration(storeOk, provider);
+  const flush = useMemo(() => (provider ? () => waitForSync(provider) : flushApi), [provider, flushApi]);
 
   if (store instanceof Error) return <FullMessage text={`Não foi possível abrir este convite: ${store.message}`} action={{ label: 'Voltar', onClick: onBack }} />;
 

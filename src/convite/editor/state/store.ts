@@ -15,6 +15,15 @@ export type LeftTab = 'add' | 'layers' | 'theme';
 export type AddTab = 'elements' | 'sections' | 'decorations' | 'uploads';
 export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'offline' | 'error' | 'conflict';
 
+/** Outra pessoa a editar o mesmo documento (edição em tempo real). */
+export interface Peer {
+  clientId: number;
+  name: string;
+  color: string;
+  /** Elementos que tem selecionados. */
+  selection: string[];
+}
+
 /** Elemento a ser arrastado do painel "Adicionar" para a tela. */
 export interface DragInsert {
   label: string;
@@ -40,6 +49,7 @@ export interface EditorState {
   rightOpen: boolean;
   previewOpen: boolean;
   saveStatus: SaveStatus;
+  peers: Peer[];
   canUndo: boolean;
   canRedo: boolean;
   clipboard: { nodes: Record<string, Node>; roots: string[] } | null;
@@ -61,6 +71,7 @@ export interface EditorState {
   setRightOpen: (open: boolean) => void;
   setPreviewOpen: (open: boolean) => void;
   setSaveStatus: (s: SaveStatus) => void;
+  setPeers: (peers: Peer[]) => void;
   setClipboard: (c: EditorState['clipboard']) => void;
   setContext: (ctx: InviteContext) => void;
   setDragInsert: (d: DragInsert | null) => void;
@@ -99,6 +110,7 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
     rightOpen: true,
     previewOpen: false,
     saveStatus: 'saved',
+    peers: [],
     canUndo: false,
     canRedo: false,
     clipboard: null,
@@ -124,6 +136,7 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
     setRightOpen: (rightOpen) => set({ rightOpen }),
     setPreviewOpen: (previewOpen) => set({ previewOpen, selection: previewOpen ? [] : get().selection }),
     setSaveStatus: (saveStatus) => set({ saveStatus }),
+    setPeers: (peers) => set({ peers }),
     setClipboard: (clipboard) => set({ clipboard }),
     setContext: (ctx) => set({ context: ctx }),
     setDragInsert: (dragInsert) => set({ dragInsert }),
@@ -195,7 +208,8 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
       selection: sel.length === store.getState().selection.length ? store.getState().selection : sel,
       canUndo: undoManager.undoStack.length > 0,
       canRedo: undoManager.redoStack.length > 0,
-      saveStatus: tr.origin === 'remote' || tr.origin === 'system' ? store.getState().saveStatus : 'dirty',
+      // só as alterações feitas aqui ficam por guardar (as que chegam de outros editores já estão guardadas)
+      saveStatus: tr.local && tr.origin !== 'remote' && tr.origin !== 'system' ? 'dirty' : store.getState().saveStatus,
     });
   };
   ydoc.on('afterTransaction', onTransaction);

@@ -1,19 +1,16 @@
 // Editor de templates do catálogo (admin). Mesmo editor; grava no catálogo em vez de num evento.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LuSave } from 'react-icons/lu';
-import { apiError, conviteApi } from '../api';
+import { apiError, conviteApi, TEMPLATE_CATEGORIES } from '../api';
 import { createBlankDocument } from '../documento/factory';
 import { migrateDocument } from '../documento/migrations';
+import { SAMPLE_CONTEXT } from '../documento/sample';
 import type { InviteDoc } from '../documento/schema';
 import { EditorShell } from '../editor/EditorShell';
 import { useAutosave, type PersistenceAdapter } from '../editor/state/persistence';
 import { createEditorStore } from '../editor/state/store';
 import { FullMessage, Modal } from './ConviteEditorPage';
 
-/** Evento fictício para pré-visualizar templates com dados realistas. */
-const SAMPLE_CONTEXT = {
-  evento: { tipo: 'Casamento', data: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10), hora: '15:00', local: 'Quinta das Flores, Maputo', organizacao: 'Família Silva', galeria: [], protagonistas: ['Maria', 'João'] },
-};
 
 export function TemplateEditorPage({ templateId, onBack }: { templateId: number | null; onBack: () => void }) {
   const [loaded, setLoaded] = useState<{ id: number | null; nome: string; categoria: string | null; doc: InviteDoc } | null>(null);
@@ -24,7 +21,7 @@ export function TemplateEditorPage({ templateId, onBack }: { templateId: number 
       setLoaded({ id: null, nome: 'Novo template', categoria: 'Casamento', doc: createBlankDocument('Novo template') });
       return;
     }
-    conviteApi.template(templateId)
+    conviteApi.templateAdmin(templateId)
       .then((t) => setLoaded({ id: t.id, nome: t.nome, categoria: t.categoria, doc: migrateDocument(t.documento) }))
       .catch((e) => setError(apiError(e)));
   }, [templateId]);
@@ -65,7 +62,7 @@ function LoadedTemplate({ initial, onBack }: { initial: { id: number | null; nom
           <div className="ed-row"><label>Nome</label><div className="ed-ctl"><input className="ed-input" value={meta.nome} onChange={(e) => setMeta({ ...meta, nome: e.target.value })} /></div></div>
           <div className="ed-row"><label>Categoria</label><div className="ed-ctl">
             <select className="ed-select" value={meta.categoria} onChange={(e) => setMeta({ ...meta, categoria: e.target.value })}>
-              {['Casamento', 'Noivado', 'Aniversário', 'Batizado', 'Graduação', 'Corporativo', 'Outro'].map((c) => <option key={c}>{c}</option>)}
+              {TEMPLATE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
             </select>
           </div></div>
           <div className="ed-modal-actions">

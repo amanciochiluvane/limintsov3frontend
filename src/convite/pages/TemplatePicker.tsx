@@ -1,8 +1,10 @@
 // Primeiro passo: escolher um template do catálogo ou começar em branco.
 import { useEffect, useMemo, useState } from 'react';
-import { LuArrowLeft, LuFilePlus2, LuSearch } from 'react-icons/lu';
+import { LuArrowLeft, LuEye, LuFilePlus2, LuSearch, LuSparkles } from 'react-icons/lu';
 import { apiError, conviteApi, type TemplateResumo } from '../api';
+import { TemplatePreviewModal } from './TemplatePreviewModal';
 import '../editor/editor.css';
+import './catalog.css';
 
 export function TemplatePicker({ onPick, onBlank, onBack, busy }: {
   onPick: (t: TemplateResumo) => void;
@@ -14,6 +16,7 @@ export function TemplatePicker({ onPick, onBlank, onBack, busy }: {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string | null>(null);
+  const [preview, setPreview] = useState<TemplateResumo | null>(null);
 
   useEffect(() => { conviteApi.templates().then(setTemplates).catch((e) => { setError(apiError(e)); setTemplates([]); }); }, []);
 
@@ -39,8 +42,8 @@ export function TemplatePicker({ onPick, onBlank, onBack, busy }: {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 18 }}>
-          <button className="ed-preset" disabled={busy} onClick={onBlank} style={{ minHeight: 360, display: 'grid', placeItems: 'center', borderStyle: 'dashed', background: 'var(--ed-surface)' }}>
+        <div className="cat-grid">
+          <button className="ed-preset" disabled={busy} onClick={onBlank} style={{ minHeight: 360, display: 'grid', placeItems: 'center', borderStyle: 'dashed', background: 'var(--ed-surface)', borderRadius: 16 }}>
             <div style={{ textAlign: 'center', color: 'var(--ed-text-2)' }}>
               <LuFilePlus2 size={30} />
               <div style={{ fontWeight: 600, marginTop: 10, color: 'var(--ed-text)' }}>Começar do zero</div>
@@ -48,20 +51,39 @@ export function TemplatePicker({ onPick, onBlank, onBack, busy }: {
             </div>
           </button>
           {list.map((t) => (
-            <button key={t.id} className="ed-preset" disabled={busy} onClick={() => onPick(t)} style={{ background: 'var(--ed-surface)' }}>
-              <div style={{ aspectRatio: '9 / 14', background: `var(--ed-bg) url("${t.thumbnail_url ?? ''}") top center / cover`, display: 'grid', placeItems: 'center', color: 'var(--ed-text-3)' }}>
-                {!t.thumbnail_url && 'Sem miniatura'}
+            <article key={t.id} className="cat-card">
+              <button className="cat-thumb" disabled={busy} onClick={() => setPreview(t)} aria-label={`Ver ${t.nome}`}>
+                {t.thumbnail_url
+                  ? <img src={t.thumbnail_url} alt="" loading="lazy" draggable={false} />
+                  : <span className="cat-thumb-empty">Sem miniatura</span>}
+              </button>
+              <div className="cat-card-body">
+                <div className="cat-card-title" title={t.nome}>{t.nome}</div>
+                <div className="cat-card-meta"><span>{t.categoria ?? ''}</span></div>
+                <div className="cat-card-actions">
+                  <button className="ed-btn sm ghost" disabled={busy} onClick={() => setPreview(t)}><LuEye size={14} /> Ver</button>
+                  <button className="ed-btn sm primary" disabled={busy} onClick={() => onPick(t)}>Usar</button>
+                </div>
               </div>
-              <div className="ed-preset-name" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <span>{t.nome}</span>{t.categoria && <span style={{ color: 'var(--ed-text-3)', fontWeight: 400 }}>{t.categoria}</span>}
-              </div>
-            </button>
+            </article>
           ))}
         </div>
         {templates === null && <div className="ed-empty">A carregar convites…</div>}
         {templates?.length === 0 && !error && <div className="ed-empty">Ainda não há templates no catálogo. Comece do zero.</div>}
         {error && <div className="ed-empty">Não foi possível carregar o catálogo: {error}</div>}
       </div>
+
+      {preview && (
+        <TemplatePreviewModal src={`/modelos/${preview.id}/ver`} title={preview.nome} subtitle={preview.categoria} onClose={() => setPreview(null)}>
+          <p className="cat-note muted">
+            Os nomes, a data e o local que vê são de exemplo: no seu convite aparecem os do seu evento.
+            Depois pode mudar tudo — textos, cores, fotografias e decorações.
+          </p>
+          <button className="ed-btn primary block" disabled={busy} onClick={() => onPick(preview)}>
+            <LuSparkles size={15} /> Usar este modelo
+          </button>
+        </TemplatePreviewModal>
+      )}
     </div>
   );
 }

@@ -37,6 +37,8 @@ describe('findDates', () => {
     expect(findDates('Sábado, 13 de Junho de 2026')).toEqual([{ d: 13, m: 6, y: 2026 }]);
     expect(findDates('13. 06. 2026')).toEqual([{ d: 13, m: 6, y: 2026 }]);
     expect(findDates('June 13th, 2026')).toEqual([{ d: 13, m: 6, y: 2026 }]);
+    expect(findDates('Saturday June, 13th 2026')).toEqual([{ d: 13, m: 6, y: 2026 }]);
+    expect(findDates('13 • 06 • 2026')).toEqual([{ d: 13, m: 6, y: 2026 }]);
     expect(findDates('às 13H00')).toEqual([]);
   });
 });
@@ -47,6 +49,8 @@ describe('anonymizeDocument', () => {
     text('<strong>Telma &amp; ernesto</strong>'),
     text('<p>Sábado,<br />13 de Junho de 2026</p>'),
     text('Junho 2026'),
+    text('<p>Sábado 13 de Junho de 2025</p>'),
+    text('<p>Sábado<br />26 de Julho, 2025<br />18H00</p>'),
     text('<p><strong>Titular da conta:</strong> Ernesto Manuel Tembe Sitoe</p>'),
     text('<p>NIB: 000812345678901234567</p>'),
     text('<p>841234567 · telma.e@exemplo.com</p>'),
@@ -80,6 +84,10 @@ describe('anonymizeDocument', () => {
     expect(html).toContain('<strong>{{protagonistas}}</strong>');
     expect(html).toContain('<p>{{evento.diaSemana}},<br />{{evento.data}}</p>');
     expect(html).toContain('{{evento.mes}} {{evento.ano}}');
+    // o mesmo dia e mês com o ano errado (erro de digitação no convite) também é a data do evento
+    expect(html).toContain('<p>{{evento.diaSemana}} {{evento.data}}</p>');
+    // texto que é só uma data mostra a data do evento, mesmo sendo outra (convite copiado de outro cliente)
+    expect(html).toContain('<p>{{evento.diaSemana}}<br />{{evento.data}}<br />18H00</p>');
     expect(html).toContain('<p><strong>Titular da conta:</strong> {{protagonista2}}</p>');
   });
 

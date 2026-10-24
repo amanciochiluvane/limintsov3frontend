@@ -45,6 +45,18 @@ export interface TemplateResumo {
   origem: string;
 }
 
+export interface TemplateAdmin extends TemplateResumo {
+  ativo: boolean;
+  ordem: number;
+  updated_at: string;
+  /** Avisos da importação (o que não foi convertido): convém rever antes de ativar. */
+  avisos: number;
+}
+
+export type TemplatePatch = Partial<Pick<TemplateAdmin, 'nome' | 'categoria' | 'ativo' | 'ordem'>>;
+
+export const TEMPLATE_CATEGORIES = ['Casamento', 'Noivado', 'Chá', 'Aniversário', 'Batizado', 'Graduação', 'Corporativo', 'Outro'];
+
 export interface Versao { id: number; numero: number; nome: string | null; tipo: 'automatica' | 'nomeada' | 'publicacao'; created_at: string; publicada?: boolean }
 
 export interface AssetDTO { id: number; tipo: string; categoria: string | null; nome: string; url: string | null; svg: string | null; largura: number | null; altura: number | null; cores_editaveis: boolean; tags: string[] }
@@ -66,6 +78,14 @@ export const conviteApi = {
   template: (id: number) => api.get<TemplateResumo & { documento: InviteDoc }>(`/templates/${id}`).then((r) => r.data),
   guardarTemplate: (body: { id?: number; nome: string; categoria?: string; tags?: string[]; documento: InviteDoc; thumbnail_url?: string }) =>
     api.post<{ id: number; slug: string; nome: string }>('/templates', body).then((r) => r.data),
+
+  // gestão do catálogo (admin): inclui os templates em revisão
+  templatesAdmin: () => api.get<TemplateAdmin[]>('/admin/templates').then((r) => r.data),
+  templateAdmin: (id: number) => api.get<TemplateAdmin & { documento: InviteDoc }>(`/admin/templates/${id}`).then((r) => r.data),
+  atualizarTemplate: (id: number, patch: TemplatePatch) =>
+    api.patch<TemplateAdmin>(`/admin/templates/${id}`, patch).then((r) => r.data),
+  atualizarTemplates: (ids: number[], patch: Omit<TemplatePatch, 'nome'>) =>
+    api.patch<{ atualizados: number }>('/admin/templates', { ids, ...patch }).then((r) => r.data),
 
   assets: (params: { tipo?: string; categoria?: string; q?: string } = {}) => api.get<AssetDTO[]>('/assets', { params }).then((r) => r.data),
 

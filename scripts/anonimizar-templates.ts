@@ -54,7 +54,7 @@ const textOf = (doc: InviteDoc) =>
 
 const perCategory: Record<string, number> = {};
 const summary = {
-  total: 0, nomes: 0, datas: 0, contactos: 0, ligacoes: 0, imagensPessoais: 0, imagensIndisponiveis: 0, imagensCopiadas: 0,
+  total: 0, nomes: 0, datas: 0, contactos: 0, ligacoes: 0, imagensPessoais: 0, imagensIndisponiveis: 0, imagensCopiadas: 0, decoracoesRemovidas: 0,
   galerias: 0, videos: 0, semProtagonistas: 0, semData: 0, comDadosDaBase: 0,
 };
 const details: unknown[] = [];
@@ -73,7 +73,7 @@ for (const c of converted) {
   const words = new Set((textOf(doc).match(/[\p{L}'’-]{4,}/gu) ?? []).map(norm));
   const restantes = [...knownTokens].filter((t) => words.has(t));
   const { suspeitos, ...counts } = report;
-  for (const k of ['nomes', 'datas', 'contactos', 'ligacoes', 'imagensPessoais', 'imagensIndisponiveis', 'imagensCopiadas', 'galerias', 'videos'] as const) summary[k] += counts[k];
+  for (const k of ['nomes', 'datas', 'contactos', 'ligacoes', 'imagensPessoais', 'imagensIndisponiveis', 'imagensCopiadas', 'decoracoesRemovidas', 'galerias', 'videos'] as const) summary[k] += counts[k];
   summary.total++;
   if (!report.protagonistas.length) summary.semProtagonistas++;
   if (!report.dataEvento) summary.semData++;

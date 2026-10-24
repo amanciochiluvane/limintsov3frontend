@@ -1,0 +1,83 @@
+// Gera as miniaturas dos templates do catálogo: desenha cada template num telemóvel (390×844),
+// com os dados de exemplo, fotografa o primeiro ecrã e envia a imagem para o backend.
+//
+// Precisa do servidor de desenvolvimento do frontend (npx vite) e do backend a correr.
+// Uso: LIMINTSO_ADMIN_USER=... LIMINTSO_ADMIN_PASSWORD=... npx tsx scripts/gerar-miniaturas.ts
+//        [--api=http://localhost:4000] [--front=http://localhost:5173] [--todos] [--ids=1,2,3]
+// Por omissão só trata os templates sem miniatura; --todos refaz todas.
+import { chromium, type Page } from 'playwright';
+import { SAMPLE_CONTEXT } from '../src/convite/documento/sample';
+
+const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const API = arg('api') ?? 'http://localhost:4000';
+const FRONT = arg('front') ?? 'http://localhost:5173';
+const ALL = process.argv.includes('--todos');
+const ONLY = arg('ids')?.split(',').map(Number);
+const PARALLEL = 4;
+const VIEWPORT = { width: 390, height: 844 };
+
+interface Template { id: number; nome: string; thumbnail_url: string | null }
+
+async function login(): Promise<string> {
+  const username = process.env.LIMINTSO_ADMIN_USER;
+  const password = process.env.LIMINTSO_ADMIN_PASSWORD;
+  if (!username || !password) throw new Error('Defina LIMINTSO_ADMIN_USER e LIMINTSO_ADMIN_PASSWORD');
+  const r = await fetch(`${API}/api/admin/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }),
+  });
+  if (!r.ok) throw new Error(`Login de admin falhou (${r.status})`);
+  return ((await r.json()) as { token: string }).token;
+}
+
+async function render(page: Page, doc: unknown): Promise<Buffer> {
+  await page.evaluate(([d, c]) => (window as unknown as { __renderInvite: (d: unknown, c: unknown) => void }).__renderInvite(d, c), [doc, SAMPLE_CONTEXT] as const);
+  // espera pelas fontes e pelas imagens do primeiro ecrã, e um pouco pelas animações de entrada
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const imgs = [...document.images].filter((i) => i.getBoundingClientRect().top < window.innerHeight);
+    await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))));
+  });
+  await page.waitForTimeout(2500);
+  return page.screenshot({ type: 'jpeg', quality: 80 });
+}
+
+async function main() {
+  const token = await login();
+  const auth = { Authorization: `Bearer ${token}`, Cookie: `admin_token=${token}` };
+  const api = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+    const r = await fetch(`${API}/api/convites${path}`, { ...init, headers: { ...auth, ...init.headers } });
+    if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
+    return r.json() as Promise<T>;
+  };
+
+  const all = await api<Template[]>('/admin/templates');
+  const todo = all.filter((t) => (ONLY ? ONLY.includes(t.id) : ALL || !t.thumbnail_url));
+  console.log(`templates: ${all.length} | a gerar: ${todo.length}`);
+
+  const browser = await chromium.launch();
+  const failures: string[] = [];
+  let done = 0;
+  const worker = async () => {
+    const page = await (await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1.5 })).newPage();
+    await page.goto(`${FRONT}/dev/preview.html`);
+    await page.waitForFunction(() => document.body.dataset.ready === '1');
+    for (let t = todo.shift(); t; t = todo.shift()) {
+      try {
+        const { documento } = await api<{ documento: unknown }>(`/admin/templates/${t.id}`);
+        const jpeg = await render(page, documento);
+        const form = new FormData();
+        form.append('ficheiro', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), `${t.id}.jpg`);
+        await api(`/admin/templates/${t.id}/miniatura`, { method: 'POST', body: form });
+        if (++done % 25 === 0) console.log(`  ${done} feitas`);
+      } catch (e) {
+        failures.push(`${t.id} ${t.nome}: ${(e as Error).message}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  await browser.close();
+  console.log(`miniaturas geradas: ${done} | falhas: ${failures.length}`);
+  for (const f of failures.slice(0, 20)) console.log('  falha:', f);
+}
+
+main().catch((e) => { console.error(e.message); process.exitCode = 1; });

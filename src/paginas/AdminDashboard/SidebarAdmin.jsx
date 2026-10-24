@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { WhatsApp } from '@mui/icons-material';
 import { Inbox } from '@mui/icons-material';
 import { Send } from '@mui/icons-material';
+import { AutoAwesomeMosaic } from '@mui/icons-material';
 
 const SidebarAdmin531 = ({ setActiveSection, activeSection }) => {
   const navigate = useNavigate();
@@ -34,6 +35,7 @@ const SidebarAdmin531 = ({ setActiveSection, activeSection }) => {
     { id: 'whatsapp', icon: <WhatsApp />, label: 'Whatsapp' },
     { id: 'templates_convite', icon: <Inbox />, label: 'Templates' },
     { id: 'envio_mensagens_manuais', icon: <Send />, label: 'Envio manual', route: '/admin/envio-manual' },
+    { id: 'catalogo_convites', icon: <AutoAwesomeMosaic />, label: 'Catálogo de convites', route: '/admin/catalogo-convites' },
   ];
 
   const toggleMobileMenu = () => setMobileOpen(!mobileOpen);

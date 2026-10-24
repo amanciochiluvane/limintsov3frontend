@@ -34,6 +34,8 @@ import CrystalV4 from './paginas/Templates/Crystal/Crystal-V4/CrystalV4';
 const editorRoutes = () => import('./paginas/ConviteEditor/ConviteEditorRoutes');
 const ConviteEditorRoute = lazy(() => editorRoutes().then((m) => ({ default: m.ConviteEditorRoute })));
 const TemplateEditorRoute = lazy(() => editorRoutes().then((m) => ({ default: m.TemplateEditorRoute })));
+const TemplateCatalogRoute = lazy(() => editorRoutes().then((m) => ({ default: m.TemplateCatalogRoute })));
+const TemplateViewRoute = lazy(() => editorRoutes().then((m) => ({ default: m.TemplateViewRoute })));
 const PublicInviteRoute = lazy(() => import('./paginas/ConviteEditor/PublicInviteRoute'));
 
 function App() {
@@ -68,6 +70,9 @@ function App() {
           <Route path="/convite/editor" element={<UserRoute><Suspense fallback={null}><ConviteEditorRoute /></Suspense></UserRoute>} />
           <Route path="/admin/convites/:eventoId" element={<AdminRoute><Suspense fallback={null}><ConviteEditorRoute /></Suspense></AdminRoute>} />
           <Route path="/admin/templates/:templateId" element={<AdminRoute><Suspense fallback={null}><TemplateEditorRoute /></Suspense></AdminRoute>} />
+          <Route path="/admin/templates/:templateId/ver" element={<AdminRoute><Suspense fallback={null}><TemplateViewRoute admin /></Suspense></AdminRoute>} />
+          <Route path="/admin/catalogo-convites" element={<AdminRoute><Suspense fallback={null}><TemplateCatalogRoute /></Suspense></AdminRoute>} />
+          <Route path="/modelos/:templateId/ver" element={<UserRoute><Suspense fallback={null}><TemplateViewRoute /></Suspense></UserRoute>} />
           <Route path="/c/:slug" element={<Suspense fallback={null}><PublicInviteRoute /></Suspense>} />
 
         </Routes>

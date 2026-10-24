@@ -13,7 +13,7 @@ export const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toL
 const ENTITIES: Record<string, string> = { amp: '&', nbsp: ' ', lt: '<', gt: '>', quot: '"', '#039': "'", apos: "'", '#8217': '’', '#038': '&' };
 export const plainText = (html: string) =>
   html
-    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(p|div|h[1-6]|li|ul|ol|tr|td|blockquote)>/gi, ' ')
     .replace(/<[^>]+>/g, '')
     .replace(/&(#?\w+);/g, (m, e: string) => ENTITIES[e.toLowerCase()] ?? m)
     .replace(/\s+/g, ' ')
@@ -31,7 +31,7 @@ const NOT_NAMES = new Set(
   presente presentes noiva noivo noivos bride groom pais mae pai filho filha mr mrs sr sra dr dra eng engo the
   confirmar confirme presenca local data hora cerimonia civil religiosa copo agua recepcao copo d'agua dia mes
   invitation invite you are invited reception ceremony dinner jantar almoco evento gala obrigado obrigada amen
-  aleluia graca paz fe esperanca allah ala festas eventos estetica entretenimento decoracoes decoracao catering servicos`.split(/\s+/).filter(Boolean),
+  aleluia graca paz fe esperanca allah ala festas eventos estetica entretenimento decoracoes decoracao catering servicos aprenda cante culto jubilo apresentacao lancamento hiper vaseline camiseta camisa jeans calca calcas vestido fato gravata social casual elegante branco preto dourado hello ola birthday happy welcome agenda detalhes`.split(/\s+/).filter(Boolean),
 );
 
 /** Palavras de locais e instituições: uma sequência com elas é um local, não uma pessoa. */
@@ -43,8 +43,10 @@ const PLACE_WORDS = new Set(
 );
 
 const NAME_TOKEN = /^[\p{L}'’-]{2,}$/u;
+/** Palavra normalizada, sem o possessivo inglês ("Telma's" → "telma"). */
+const nameKey = (token: string) => norm(token).replace(/['’]s$/, '');
 const isNameWord = (token: string, dict: NameDictionary) => {
-  const n = norm(token);
+  const n = nameKey(token);
   return dict.names.has(n) && !dict.generic.has(n) && !NOT_NAMES.has(n);
 };
 
@@ -72,6 +74,8 @@ export interface NameDictionary {
   names: Set<string>;
   /** Nomes de fontes seguras (base de dados, revisão manual): os únicos procurados também em minúsculas. */
   people: Set<string>;
+  /** Primeiros nomes (da base de dados e dos títulos "A & B"): os únicos aceites como protagonistas por adivinhação. */
+  firstNames: Set<string>;
   /** Palavras comuns (aparecem em minúsculas em vários convites): nunca se tratam como nomes. */
   generic: Set<string>;
 }
@@ -109,15 +113,20 @@ export function buildNameDictionary(docs: { title: string; doc: InviteDoc }[], p
       names.add(n);
     }
   };
-  for (const p of people) addName(p);
+  const firstNames = new Set<string>();
+  const addFirst = (full: string) => {
+    const n = norm(full.trim().split(/\s+/)[0] ?? '');
+    if (n.length >= 3 && !generic.has(n) && !NOT_NAMES.has(n)) firstNames.add(n);
+  };
+  for (const p of people) { addName(p); addFirst(p); }
   const known = new Set(names);
   for (const { title, doc } of docs) {
     const pair = coupleNames(plainText(title), generic);
-    if (pair) pair.forEach((s) => addName(s));
+    if (pair) pair.forEach((s) => { addName(s); addFirst(s); });
     for (const html of textsOf(doc)) {
       const plain = plainText(html);
       const c = coupleNames(plain, generic);
-      if (c) c.forEach((s) => addName(s));
+      if (c) c.forEach((s) => { addName(s); addFirst(s); });
       // pais, titulares, famílias: as sequências de 2+ nomes próprios são nomes de pessoas
       if (textContext(plain).people && !textContext(plain).music) {
         for (const run of plain.match(RUN_RE) ?? []) {
@@ -127,7 +136,7 @@ export function buildNameDictionary(docs: { title: string; doc: InviteDoc }[], p
       }
     }
   }
-  return { names, generic, people: known };
+  return { names, generic, people: known, firstNames };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -143,9 +152,9 @@ const MONTH_ALT = 'janeiro|january|jan|fevereiro|february|fev|feb|março|marco|m
 const monthOf = (s: string) => MONTHS.find(([re]) => re.test(norm(s)))?.[1] ?? 0;
 
 const DAY_MONTH_RE = new RegExp(`(?<![\\p{L}\\p{N}])(\\d{1,2})(?:º|ª|st|nd|rd|th)?(\\s*(?:de|of)?\\s*)(${MONTH_ALT})\\.?(?:(\\s*,?\\s*(?:de\\s+)?)(\\d{4}))?(?![\\p{L}\\p{N}])`, 'giu');
-const MONTH_DAY_RE = new RegExp(`(?<![\\p{L}])(${MONTH_ALT})\\.?(\\s+)(\\d{1,2})(?:st|nd|rd|th)?(,?\\s+)(\\d{4})(?!\\d)`, 'giu');
+const MONTH_DAY_RE = new RegExp(`(?<![\\p{L}])(${MONTH_ALT})\\.?(,?\\s+)(\\d{1,2})(?:st|nd|rd|th)?(,?\\s+)(\\d{4})(?!\\d)`, 'giu');
 const MONTH_YEAR_RE = new RegExp(`(?<![\\p{L}])(${MONTH_ALT})(\\s*(?:de\\s+|,\\s*)?)(\\d{4})(?!\\d)`, 'giu');
-const NUMERIC_RE = /(?<![\d{])(\d{1,2})(\s*[./|-]\s*)(\d{1,2})(\s*[./|-]\s*)(\d{4}|\d{2})(?![\d}])/g;
+const NUMERIC_RE = /(?<![\d{])(\d{1,2})(\s*[./|•·–-]\s*)(\d{1,2})(\s*[./|•·–-]\s*)(\d{4}|\d{2})(?![\d}])/g;
 const WEEKDAY_RE = /(?<![\p{L}])(segunda|terça|terca|quarta|quinta|sexta)(?:[\s-]*feira)?(?![\p{L}])|(?<![\p{L}])(sábado|sabado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?![\p{L}])/giu;
 
 export interface EventDate { d: number; m: number; y: number }
@@ -160,6 +169,22 @@ export function findDates(text: string): EventDate[] {
   return out.filter((x) => x.d >= 1 && x.d <= 31 && x.m >= 1 && x.m <= 12 && x.y >= 2000 && x.y <= 2100);
 }
 
+/**
+ * Texto que é só uma data (capa, "Sábado / 26 de Julho, 2025 / 18H00"): num template mostra sempre
+ * a data do evento, mesmo que seja outra (convites copiados de outro cliente ficam com datas antigas).
+ * Datas no meio de frases ("confirmar até 03.11.2025") ficam como estão.
+ */
+export function isDateOnly(plain: string): boolean {
+  if (findDates(plain).length === 0 && !MONTH_YEAR_RE.test(plain)) return false;
+  MONTH_YEAR_RE.lastIndex = 0;
+  const rest = plain
+    .replace(DAY_MONTH_RE, '').replace(MONTH_DAY_RE, '').replace(NUMERIC_RE, '').replace(MONTH_YEAR_RE, '')
+    .replace(WEEKDAY_RE, '')
+    .replace(/\d{1,2}\s*[hH:]\s*\d{0,2}\s*(am|pm)?/gi, '')
+    .replace(/[^\p{L}]/gu, '');
+  return rest.length <= 3;
+}
+
 /** A data do evento: a data completa que mais vezes aparece no convite. */
 export function mainDate(doc: InviteDoc): EventDate | null {
   const count = new Map<string, { date: EventDate; n: number }>();
@@ -172,21 +197,24 @@ export function mainDate(doc: InviteDoc): EventDate | null {
   return [...count.values()].sort((a, b) => b.n - a.n)[0]?.date ?? null;
 }
 
-function replaceDates(text: string, ev: EventDate, stats: AnonymizeReport): string {
-  const same = (d: number, m: number) => d === ev.d && m === ev.m;
+/**
+ * Troca a data do evento por variáveis. Conta como data do evento o mesmo dia e mês, seja qual
+ * for o ano: há convites com o ano errado num dos sítios, ou com outro ano na base de dados.
+ */
+function replaceDates(text: string, ev: EventDate, stats: AnonymizeReport, anyDate = false): string {
+  const same = (d: number, m: number) => anyDate || (d === ev.d && m === ev.m);
   const hit = (s: string) => { stats.datas++; return s; };
   return text
     .replace(DAY_MONTH_RE, (all, d, sep1, month, sep2, y) => {
       if (!same(+d, monthOf(month))) return all;
-      if (y && +y !== ev.y) return all;
       return hit(y ? '{{evento.data}}' : `{{evento.dia}}${sep1}{{evento.mes}}`);
     })
     .replace(MONTH_DAY_RE, (all, month, _s, d, _s2, y) =>
-      same(+d, monthOf(month)) && +y === ev.y ? hit('{{evento.data}}') : all)
+      same(+d, monthOf(month)) ? hit('{{evento.data}}') : all)
     .replace(MONTH_YEAR_RE, (all, month, sep, y) =>
-      monthOf(month) === ev.m && +y === ev.y ? hit(`{{evento.mes}}${sep}{{evento.ano}}`) : all)
+      anyDate || (monthOf(month) === ev.m && Math.abs(+y - ev.y) <= 1) ? hit(`{{evento.mes}}${sep}{{evento.ano}}`) : all)
     .replace(NUMERIC_RE, (all, d, s1, m, s2, y) =>
-      same(+d, +m) && fullYear(y) === ev.y ? hit(`{{evento.diaNum}}${s1}{{evento.mesNum}}${s2}{{evento.ano}}`) : all);
+      same(+d, +m) && fullYear(y) >= 2000 ? hit(`{{evento.diaNum}}${s1}{{evento.mesNum}}${s2}{{evento.ano}}`) : all);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -252,7 +280,7 @@ function replaceNames(text: string, dict: NameDictionary, who: DocNames, stats: 
     const prevWord = norm(before.match(/([\p{L}]+)\.?\s*$/u)?.[1] ?? '');
     if (PLACE_WORDS.has(prevWord)) return run;
     const proper = tokens.filter((t) => !PARTICLES.has(t) && !LEAD_WORDS.has(norm(t)));
-    const isName = (t: string) => !ACRONYM_RE.test(t) && (who.protagonists.includes(norm(t)) || isNameWord(t, dict));
+    const isName = (t: string) => !ACRONYM_RE.test(t) && (who.protagonists.includes(nameKey(t)) || isNameWord(t, dict));
     // nos contextos de pessoas, qualquer nome próprio que não seja uma palavra comum
     const sentenceStart = /(^|[.!?:])\s*$/.test(before);
     const forced = ctx.people && proper.length > 0 && !(sentenceStart && tokens.length === 1) &&
@@ -269,7 +297,7 @@ function replaceNames(text: string, dict: NameDictionary, who: DocNames, stats: 
     const prefix = run.slice(0, at);
     const rest = tokens.slice(start).filter((t) => !PARTICLES.has(norm(t)) || tokens.length === 1);
     stats.nomes++;
-    const idx = who.protagonists.indexOf(norm(rest[0] ?? ''));
+    const idx = who.protagonists.indexOf(nameKey(rest[0] ?? ''));
     if (idx >= 0 && idx < 2 && !ctx.parents) return `${prefix}{{protagonista${idx + 1}}}`;
     return `${prefix}${tokens.length - start === 1 ? 'Nome' : 'Nome Apelido'}`;
   });
@@ -328,6 +356,8 @@ export interface AnonymizeReport {
   imagensPessoais: number;
   imagensIndisponiveis: number;
   imagensCopiadas: number;
+  /** Decorações (PNG recortados, monogramas) com pessoas ou iniciais: são retiradas. */
+  decoracoesRemovidas: number;
   galerias: number;
   videos: number;
   mapas: number;
@@ -354,26 +384,43 @@ export function anonymizeDocument(source: InviteDoc, opts: AnonymizeOptions): { 
   const doc: InviteDoc = structuredClone(source);
   const report: AnonymizeReport = {
     nomes: 0, datas: 0, contactos: 0, ligacoes: 0, imagensPessoais: 0, imagensIndisponiveis: 0, imagensCopiadas: 0,
-    galerias: 0, videos: 0, mapas: 0, protagonistas: [], dataEvento: null, suspeitos: new Set(),
+    decoracoesRemovidas: 0, galerias: 0, videos: 0, mapas: 0, protagonistas: [], dataEvento: null, suspeitos: new Set(),
   };
   const { dict } = opts;
 
   // protagonistas, pela ordem em que aparecem no convite:
   // título "A & B" > base de dados > nomes sozinhos em títulos ("Ana" / "&" / "Carlos") > título da página
   const first = (s: string) => norm(s.trim().split(/\s+/)[0] ?? '');
-  const isKnown = (w: string) => /^\p{L}{3,}$/u.test(w) && dict.names.has(norm(w)) && !dict.generic.has(norm(w)) && !NOT_NAMES.has(norm(w));
+  const isKnown = (w: string) => /^\p{L}{3,}$/u.test(w) && dict.firstNames.has(norm(w));
   let protagonists: string[] = [];
   for (const html of textsOf(doc)) {
     const pair = coupleNames(plainText(html), dict.generic);
     if (pair) { protagonists = pair.map(first); break; }
   }
-  if (!protagonists.length) protagonists = (opts.protagonists ?? []).map(first).filter(Boolean);
+  if (!protagonists.length) {
+    // da base de dados só os nomes que aparecem mesmo no convite (a página pode ser de outro evento)
+    const words = new Set((textsOf(doc).map(plainText).join(' ').match(/\p{L}+/gu) ?? []).map(norm));
+    protagonists = (opts.protagonists ?? []).map(first).filter((n) => n.length >= 3 && words.has(n) && !NOT_NAMES.has(n));
+  }
   if (!protagonists.length) {
     for (const html of textsOf(doc)) {
       const words = plainText(html).split(' ');
       if (words.length <= 2 && isKnown(words[0]) && !protagonists.includes(norm(words[0]))) protagonists.push(norm(words[0]));
       if (protagonists.length === 2) break;
     }
+  }
+  if (!protagonists.length) {
+    // aniversários: o nome sozinho num título, repetido (capa e secção). "Telma" / "Telma"
+    const alone = new Map<string, number>();
+    for (const html of textsOf(doc)) {
+      const t = plainText(html);
+      if (!/^\p{Lu}[\p{L}'’-]{2,}$/u.test(t)) continue; // "Telma" e "TELMA" contam como o mesmo
+      const n = norm(t);
+      if (dict.generic.has(n) || NOT_NAMES.has(n) || PLACE_WORDS.has(n)) continue;
+      alone.set(n, (alone.get(n) ?? 0) + 1);
+    }
+    const repeated = [...alone].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]);
+    if (repeated.length) protagonists = [repeated[0][0]];
   }
   if (!protagonists.length && opts.sourceTitle) {
     const pair = coupleNames(plainText(opts.sourceTitle), dict.generic);
@@ -386,18 +433,22 @@ export function anonymizeDocument(source: InviteDoc, opts: AnonymizeOptions): { 
   const who: DocNames = { protagonists };
   report.protagonistas = protagonists;
   // os nomes deste convite contam como nomes, mesmo que sejam palavras comuns noutros
-  const localDict: NameDictionary = { names: new Set([...dict.names, ...protagonists]), people: new Set([...dict.people, ...protagonists]), generic: new Set([...dict.generic].filter((w) => !protagonists.includes(w))) };
+  const localDict: NameDictionary = { ...dict, names: new Set([...dict.names, ...protagonists]), people: new Set([...dict.people, ...protagonists]), generic: new Set([...dict.generic].filter((w) => !protagonists.includes(w))) };
 
   const dbDate = opts.eventDate ? opts.eventDate.slice(0, 10).split('-').map(Number) : null;
-  const ev: EventDate | null = dbDate ? { y: dbDate[0], m: dbDate[1], d: dbDate[2] } : mainDate(doc);
+  // a data escrita no convite primeiro: várias páginas do WordPress são partilhadas por vários eventos,
+  // por isso o evento da base de dados (encontrado pelo endereço) pode não ser o deste convite
+  const ev: EventDate | null = mainDate(doc) ?? (dbDate ? { y: dbDate[0], m: dbDate[1], d: dbDate[2] } : null);
   report.dataEvento = ev ? `${ev.y}-${String(ev.m).padStart(2, '0')}-${String(ev.d).padStart(2, '0')}` : null;
 
-  const anonText = (text: string, ctx: TextContext = textContext(text)) => {
-    let t = ev ? replaceDates(text, ev, report) : text;
+  const anonText = (text: string, ctx: TextContext = textContext(text), dateOnly = false) => {
+    let t = ev ? replaceDates(text, ev, report, dateOnly) : text;
     t = replaceNumbers(t, report);
     return replaceNames(t, localDict, who, report, ctx);
   };
-  const anonHtml = (html: string) => {
+  const anonHtml = (source: string) => {
+    // &nbsp; como carácter: as datas e os nomes procuram-se com \s, que o inclui
+    const html = source.replace(/&nbsp;/g, ' ');
     const plain = plainText(html);
     const ctx = textContext(plain);
     // título só com os nomes: passa a variável inteira, mantendo as tags à volta
@@ -407,7 +458,8 @@ export function anonymizeDocument(source: InviteDoc, opts: AnonymizeOptions): { 
       report.nomes += 2;
       return `${m[1]}{{protagonistas}}${m[3]}`;
     }
-    let out = mapText(html, (t) => anonText(t, ctx));
+    const dateOnly = isDateOnly(plain);
+    let out = mapText(html, (t) => anonText(t, ctx, dateOnly));
     if (ev) out = out.replace(new RegExp(`${WEEKDAY_RE.source}(?=(?:[\\s,.|–-]|&nbsp;|<[^>]+>)*\\{\\{evento\\.(?:data|dia|diaNum)\\}\\})`, 'giu'), () => '{{evento.diaSemana}}');
     return stripLinks(out);
   };
@@ -443,6 +495,7 @@ export function anonymizeDocument(source: InviteDoc, opts: AnonymizeOptions): { 
     return value;
   };
 
+  const removed: string[] = [];
   for (const node of Object.values(doc.nodes) as Node[]) {
     if (node.name) node.name = anonText(node.name);
     node.style = walkImages(node.style, 'background');
@@ -464,7 +517,13 @@ export function anonymizeDocument(source: InviteDoc, opts: AnonymizeOptions): { 
         if (node.props.action) node.props.action = anonymizeAction(node.props.action, report, anonText);
         break;
       case 'decoration':
-        if (node.props.src) node.props.src = image(node.props.src, 'photo');
+        // uma decoração é transparente e tem o tamanho da imagem: a fotografia de exemplo
+        // ficaria uma caixa opaca enorme. Uma decoração pessoal (casal recortado, monograma) sai.
+        if (node.props.src) {
+          const src = image(node.props.src, 'photo');
+          if (src === opts.placeholders.photo) removed.push(node.id);
+          else node.props.src = src;
+        }
         // SVG embutido (às vezes com HTML à volta, vindo de widgets HTML): sem ligações nem contactos
         if (node.props.svg) node.props.svg = stripLinks(mapText(node.props.svg, (t) => replaceNumbers(t, report)));
         break;
@@ -492,6 +551,14 @@ export function anonymizeDocument(source: InviteDoc, opts: AnonymizeOptions): { 
     }
     node.props = walkImages(node.props, node.type === 'image' || node.type === 'decoration' ? 'photo' : 'background');
   }
+  for (const id of removed) {
+    const parent = doc.nodes[id].parent;
+    delete doc.nodes[id];
+    const p = parent ? doc.nodes[parent] : null;
+    if (p && 'children' in p) p.children = p.children.filter((c) => c !== id);
+    doc.root = doc.root.filter((c) => c !== id);
+  }
+  report.decoracoesRemovidas = removed.length;
   doc.page.background = walkImages(doc.page.background, 'background');
   doc.meta.title = opts.title;
   return { doc, report };

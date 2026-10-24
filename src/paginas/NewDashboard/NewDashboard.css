@@ -40,6 +40,11 @@
   min-width: 0;
 }
 
+/* cartão do convite no editor, por cima das informações do evento */
+.dashboard-editor-card-NewDashboard {
+  margin-bottom: 16px;
+}
+
 /* the mockup wrapper fills the left cell height */
 .dashboard-left-NewDashboard .mockup-wrapper-NewMockupInvite {
   height: 100%;

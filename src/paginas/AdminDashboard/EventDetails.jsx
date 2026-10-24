@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ConviteEditorAdminCard } from '../../convite/painel/ConviteEditorCard';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import {
@@ -49,6 +51,7 @@ import { usePacotes } from '../../hooks/usePacotes';
 import './styles/EventsList.css';
 
 const EventDetails = ({ evento}) => {
+  const navigate = useNavigate();
   const [editingSiteUrl, setEditingSiteUrl] = useState(null);
   const [tempSiteUrl, setTempSiteUrl] = useState('');
   const [activeTab, setActiveTab] = useState(0);
@@ -281,6 +284,10 @@ const EventDetails = ({ evento}) => {
                   )}
                 </div>
               </Paper>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <ConviteEditorAdminCard eventoId={evento.id} onOpen={() => navigate(`/admin/convites/${evento.id}`)} />
             </Grid>
 
             <Grid item xs={12} md={6}>

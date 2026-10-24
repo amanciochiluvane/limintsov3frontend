@@ -19,6 +19,8 @@ export interface EventoContexto {
   fotoPerfil?: string | null;
   siteUrl?: string | null;
   conviteModo?: 'link_externo' | 'editor';
+  /** O cliente pode usar o editor (ativado pelo admin). */
+  editorAtivo?: boolean;
   protagonistas: string[];
 }
 
@@ -68,6 +70,8 @@ export const conviteApi = {
     api.post<{ convite: ConviteDTO; evento: EventoContexto }>(`/evento/${eventoId}`, body).then((r) => r.data),
   guardar: (id: number, documento: InviteDoc, revisao: number) =>
     api.put<{ revisao: number; updated_at: string }>(`/${id}/documento`, { documento, revisao }).then((r) => r.data),
+  ativarEditor: (eventoId: number | string, ativo: boolean) =>
+    api.put<{ editor_ativo: boolean }>(`/evento/${eventoId}/editor`, { ativo }).then((r) => r.data),
   publicar: (id: number) =>
     api.post<{ url_publica: string; links_atualizados: number }>(`/${id}/publicar`, {}).then((r) => r.data),
   versoes: (id: number) => api.get<Versao[]>(`/${id}/versoes`).then((r) => r.data),

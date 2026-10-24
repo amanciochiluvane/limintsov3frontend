@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { ConviteEditorCard } from "../../convite/painel/ConviteEditorCard";
 import NewMockupInvite from "./Componentes/NewMockupInvite";
 import NewInfoEvent from "./Componentes/NewInfoEvent";
 import "./NewDashboard.css";
@@ -23,6 +25,7 @@ const [paletaKey, setPaletaKey] = useState(0);
   const { language } = useLanguage();
   const { data: currentUser } = useCurrentUser();
   const { mutate: updateEventoPatch } = useUpdateEventoPATCH();
+  const navigate = useNavigate();
 
 
   const eventoId = currentUser?.user.evento_id;
@@ -88,13 +91,22 @@ const coupleName = protagonistasUnicos
   const eventDate = evento?.data.data_evento ;
   const couplePhoto = evento?.data.foto_perfil;
 
+  // convite feito no editor (o admin ativa o editor evento a evento)
+  const editorAtivo = !!evento?.data?.editor_ativo;
+  const conviteNoEditor = evento?.data?.convite_modo === 'editor';
+  const editorCard = editorAtivo && eventoId && (
+    <div className="dashboard-editor-card-NewDashboard">
+      <ConviteEditorCard eventoId={eventoId} language={language} onOpen={() => navigate('/convite/editor')} />
+    </div>
+  );
+
   return (
     <div className="dashboard-root-NewDashboard">
       <Header />
  
       <div className="dashboard-grid-NewDashboard">
         <div className="dashboard-left-NewDashboard">
-          {!evento?.data.convite_manual && evento?.data.pacote_id==23 &&  (
+          {!evento?.data.convite_manual && !conviteNoEditor && evento?.data.pacote_id==23 &&  (
                 <div className="mockup-toolbar-NewDashboard">
             <div className="toolbar-popup-anchor-NewDashboard" ref={coresRef}>
              {iframeSrc && (
@@ -161,6 +173,7 @@ const coupleName = protagonistasUnicos
         </div>
 
         <div className="dashboard-right-NewDashboard">
+          {editorCard}
           <NewInfoEvent
             coupleName={coupleName}
             eventDate={eventDate}
@@ -176,6 +189,7 @@ const coupleName = protagonistasUnicos
       </div>
 
       <div className="dashboard-mobile-info-NewDashboard">
+        {editorCard}
         <NewInfoEvent
           coupleName={coupleName}
           eventDate={eventDate}
@@ -216,7 +230,7 @@ const coupleName = protagonistasUnicos
         ✕
       </button>
 
-       {!evento?.data.convite_manual &&(
+       {!evento?.data.convite_manual && !conviteNoEditor &&(
  <div className="mockup-toolbar-NewDashboard">
         <div className="toolbar-popup-anchor-NewDashboard">
           {iframeSrc && (

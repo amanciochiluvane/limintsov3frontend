@@ -29,13 +29,25 @@ async function login(): Promise<string> {
   return ((await r.json()) as { token: string }).token;
 }
 
+const withTimeout = <T>(promise: Promise<T>, ms: number, what: string): Promise<T> =>
+  Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${what}: mais de ${ms / 1000}s`)), ms))]);
+
+async function openHarness(page: Page) {
+  await page.goto(`${FRONT}/dev/preview.html`);
+  await page.waitForFunction(() => document.body.dataset.ready === '1');
+}
+
 async function render(page: Page, doc: unknown): Promise<Buffer> {
   await page.evaluate(([d, c]) => (window as unknown as { __renderInvite: (d: unknown, c: unknown) => void }).__renderInvite(d, c), [doc, SAMPLE_CONTEXT] as const);
-  // espera pelas fontes e pelas imagens do primeiro ecrã, e um pouco pelas animações de entrada
+  // espera pelas fontes e pelas imagens do primeiro ecrã (no máximo 10 s: um ficheiro que nunca
+  // responde não pode bloquear o resto), e um pouco pelas animações de entrada
   await page.evaluate(async () => {
-    await document.fonts.ready;
+    const limit = new Promise((r) => setTimeout(r, 10000));
     const imgs = [...document.images].filter((i) => i.getBoundingClientRect().top < window.innerHeight);
-    await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))));
+    await Promise.race([limit, Promise.all([
+      document.fonts.ready,
+      ...imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))),
+    ])]);
   });
   await page.waitForTimeout(2500);
   return page.screenshot({ type: 'jpeg', quality: 80 });
@@ -59,18 +71,18 @@ async function main() {
   let done = 0;
   const worker = async () => {
     const page = await (await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1.5 })).newPage();
-    await page.goto(`${FRONT}/dev/preview.html`);
-    await page.waitForFunction(() => document.body.dataset.ready === '1');
+    await openHarness(page);
     for (let t = todo.shift(); t; t = todo.shift()) {
       try {
         const { documento } = await api<{ documento: unknown }>(`/admin/templates/${t.id}`);
-        const jpeg = await render(page, documento);
+        const jpeg = await withTimeout(render(page, documento), 45000, 'desenho');
         const form = new FormData();
         form.append('ficheiro', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), `${t.id}.jpg`);
         await api(`/admin/templates/${t.id}/miniatura`, { method: 'POST', body: form });
         if (++done % 25 === 0) console.log(`  ${done} feitas`);
       } catch (e) {
         failures.push(`${t.id} ${t.nome}: ${(e as Error).message}`);
+        await openHarness(page).catch(() => {}); // recomeça com a página limpa
       }
     }
   };

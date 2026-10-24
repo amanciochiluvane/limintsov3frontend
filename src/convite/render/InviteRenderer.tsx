@@ -1,10 +1,10 @@
 // Renderizador do convite: o mesmo componente desenha a tela do editor, a pré-visualização
 // e o convite publicado que o convidado abre.
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
-import type { Action, InviteDoc, Node, NodeOf } from '../documento/schema';
+import type { Accordion, Action, InviteDoc, Node, NodeOf } from '../documento/schema';
 import { sanitizeHtml } from '../documento/sanitize';
 import { applyVariables, type InviteContext } from '../documento/variables';
-import { documentCss, nodeClass, usedFonts } from './css';
+import { color, documentCss, fillToCss, nodeClass, usedFonts } from './css';
 import { useGoogleFonts } from './fonts';
 import { recolorSvg, sanitizeSvg } from './svg';
 import { Countdown, Gallery, MapEmbed, Rsvp, Video, type RsvpHandler } from './widgets';
@@ -244,6 +244,48 @@ function NodeElement({ node }: { node: Node }) {
 export type Common = { className: string; style?: CSSProperties; 'data-node-id': string; 'data-node-type': string };
 
 function ContainerElement({ node, common }: { node: NodeOf<'container'>; common: Common }) {
+  if (node.props.accordion) return <AccordionElement node={node} accordion={node.props.accordion} common={common} />;
+  return <PlainContainer node={node} common={common} />;
+}
+
+/** Acordeão: cada filho é um item com título; no editor ficam todos abertos para se editar. */
+function AccordionElement({ node, accordion, common }: { node: NodeOf<'container'>; accordion: Accordion; common: Common }) {
+  const env = useEnv();
+  const editing = env.mode === 'edit';
+  const [open, setOpen] = useState<Set<number>>(() => new Set(
+    node.children.map((_, i) => i).filter((i) => accordion.open === 'all' || (accordion.open === 'first' && i === 0)),
+  ));
+  const toggle = (i: number) => setOpen((prev) => {
+    const next = new Set(prev);
+    if (next.has(i)) next.delete(i); else next.add(i);
+    return next;
+  });
+  const vars = {
+    ...(accordion.headerFill && accordion.headerFill.kind !== 'none' ? { '--acc-bg': fillToCss(accordion.headerFill) } : {}),
+    ...(accordion.headerColor ? { '--acc-fg': color(accordion.headerColor) } : {}),
+    ...(accordion.borderColor ? { '--acc-border': color(accordion.borderColor) } : {}),
+    ...(accordion.radius !== undefined ? { '--acc-radius': `${accordion.radius}px` } : {}),
+  } as CSSProperties;
+  return (
+    <div {...common} className={`inv-container inv-accordion ${common.className}`} style={{ ...common.style, ...vars }}>
+      {node.children.map((c, i) => {
+        const isOpen = editing || open.has(i);
+        const title = accordion.titles[i]?.trim() || `Item ${i + 1}`;
+        return (
+          <div key={c} className={`inv-acc-item${isOpen ? ' open' : ''}`}>
+            <button type="button" className="inv-acc-head" aria-expanded={isOpen} onClick={editing ? undefined : () => toggle(i)}>
+              <span>{title}</span>
+              <span className={`inv-acc-icon ${accordion.icon}`} aria-hidden="true" />
+            </button>
+            <div className="inv-acc-panel"><div><NodeView id={c} /></div></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PlainContainer({ node, common }: { node: NodeOf<'container'>; common: Common }) {
   const env = useEnv();
   const onClick = useActionHandler(node.props.action);
   const children = (

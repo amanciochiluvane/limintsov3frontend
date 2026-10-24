@@ -1,14 +1,15 @@
 // Separador "Conteúdo": o que cada tipo de elemento mostra.
 import { useMemo } from 'react';
 import { LuPlus, LuTrash2 } from 'react-icons/lu';
-import type { Node, NodeOf } from '../../documento/schema';
+import type { Accordion, Node, NodeOf } from '../../documento/schema';
+import { createNode } from '../../documento/factory';
 import { VARIABLES } from '../../documento/variables';
 import { svgColors } from '../../render/svg';
-import { setProps } from '../state/ops';
+import { deleteNodes, insertNode, setProps, transactLocal } from '../state/ops';
 import { useEditor, useEditorStore } from '../state/store';
 import { usePickImage } from '../shell/ImagePicker';
 import { ActionField } from './ActionField';
-import { ColorField, Group, NumberField, Row, Segmented, Select, TextField, Toggle } from './controls';
+import { ColorField, FillField, Group, NumberField, Row, Segmented, Select, TextField, Toggle } from './controls';
 
 export function ContentTab({ node }: { node: Node }) {
   const store = useEditorStore();
@@ -106,9 +107,17 @@ export function ContentTab({ node }: { node: Node }) {
       );
     case 'container':
       return (
-        <Group title="Contentor">
-          <ActionField value={node.props.action} onChange={(action) => set({ action })} />
-        </Group>
+        <>
+          {node.props.accordion
+            ? <AccordionContent node={node} accordion={node.props.accordion} set={set} />
+            : (
+              <Group title="Contentor">
+                <ActionField value={node.props.action} onChange={(action) => set({ action })} />
+                <button className="ed-btn sm block" style={{ marginTop: 8 }} onClick={() => makeAccordion(node, set)}>Transformar em acordeão</button>
+                <div className="ed-hint">Cada elemento dentro do contentor passa a ser um item que o convidado abre e fecha.</div>
+              </Group>
+            )}
+        </>
       );
     default:
       return <div className="ed-empty">Sem opções de conteúdo.</div>;
@@ -116,6 +125,70 @@ export function ContentTab({ node }: { node: Node }) {
 }
 
 type Setter = (patch: Record<string, unknown>) => void;
+
+const makeAccordion = (node: NodeOf<'container'>, set: Setter) =>
+  set({ accordion: { titles: node.children.map((_, i) => `Item ${i + 1}`), open: 'none', icon: 'chevron' } satisfies Accordion });
+
+/** Acordeão: título de cada item (um por filho), o que começa aberto, ícone e cores. */
+function AccordionContent({ node, accordion, set }: { node: NodeOf<'container'>; accordion: Accordion; set: Setter }) {
+  const store = useEditorStore();
+  const nodes = useEditor((s) => s.doc.nodes);
+  const patch = (p: Partial<Accordion>) => set({ accordion: { ...accordion, ...p } });
+  const pick = usePickImage();
+  const setTitle = (i: number, title: string) => {
+    const titles = node.children.map((_, j) => accordion.titles[j] ?? `Item ${j + 1}`);
+    titles[i] = title;
+    patch({ titles });
+  };
+  const addItem = () => {
+    const ydoc = store.getState().ydoc;
+    transactLocal(ydoc, () => {
+      const item = createNode('container', { style: { desktop: { direction: 'column', gap: 10, padding: [12, 16, 16, 16], width: '100%' } } } as never);
+      const text = createNode('text', { props: { html: 'Escreva aqui o conteúdo deste item.', tag: 'p' } } as never);
+      insertNode(ydoc, item, node.id);
+      insertNode(ydoc, text, item.id);
+      const titles = node.children.map((_, j) => accordion.titles[j] ?? `Item ${j + 1}`);
+      setProps(ydoc, [node.id], { accordion: { ...accordion, titles: [...titles, `Item ${titles.length + 1}`] } });
+    });
+  };
+  const removeItem = (i: number) => {
+    const st = store.getState();
+    transactLocal(st.ydoc, () => {
+      deleteNodes(st.ydoc, st.doc, [node.children[i]]);
+      setProps(st.ydoc, [node.id], { accordion: { ...accordion, titles: accordion.titles.filter((_, j) => j !== i) } });
+    });
+  };
+  return (
+    <>
+      <Group title="Acordeão">
+        {node.children.map((c, i) => (
+          <Row key={c} label={`Item ${i + 1}`}>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <TextField value={accordion.titles[i] ?? ''} placeholder={nodes[c]?.name ?? `Item ${i + 1}`} onChange={(v) => setTitle(i, v)} />
+              <button className="ed-icon-btn sm" title="Retirar este item" onClick={() => removeItem(i)}><LuTrash2 size={14} /></button>
+            </div>
+          </Row>
+        ))}
+        <button className="ed-btn sm block" onClick={addItem}><LuPlus size={14} /> Adicionar item</button>
+        <Row label="Abertos ao início">
+          <Select value={accordion.open} onChange={(v) => patch({ open: v ?? 'none' })}
+            options={[{ value: 'none', label: 'Nenhum' }, { value: 'first', label: 'O primeiro' }, { value: 'all', label: 'Todos' }]} />
+        </Row>
+        <Row label="Ícone">
+          <Segmented value={accordion.icon} onChange={(icon) => patch({ icon })} options={[{ value: 'chevron', label: '⌄' }, { value: 'plus', label: '+' }]} />
+        </Row>
+        <div className="ed-hint">No editor os itens aparecem todos abertos; no convite o convidado abre-os um a um.</div>
+      </Group>
+      <Group title="Aspeto dos títulos">
+        <FillField value={accordion.headerFill} onChange={(headerFill) => patch({ headerFill })} onPickImage={pick} />
+        <Row label="Texto"><ColorField value={accordion.headerColor} onChange={(headerColor) => patch({ headerColor })} /></Row>
+        <Row label="Contorno"><ColorField value={accordion.borderColor} onChange={(borderColor) => patch({ borderColor })} /></Row>
+        <Row label="Cantos"><NumberField value={accordion.radius} min={0} max={60} unit="px" onChange={(radius) => patch({ radius })} /></Row>
+        <button className="ed-btn sm block danger" onClick={() => set({ accordion: undefined })}>Deixar de ser acordeão</button>
+      </Group>
+    </>
+  );
+}
 
 function TextContent({ node, set }: { node: NodeOf<'text'>; set: Setter }) {
   const store = useEditorStore();

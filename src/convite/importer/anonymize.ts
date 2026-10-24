@@ -243,7 +243,7 @@ interface DocNames {
 }
 
 // palavras de ligação antes de um nome ("Filho de", "Titular", "Com amor"): ficam
-const LEAD_WORDS = new Set('filho filha filhos filhas son daughter titular com by from of familia familias family pais parents neto neta marhum late saudoso saudosa'.split(' '));
+const LEAD_WORDS = new Set('filho filha filhos filhas son daughter titular com by from of familia familias family pais parents neto neta marhum late saudoso saudosa declaracao declaracoes mensagem carta votos'.split(' '));
 const PARTICLES = new Set(['da', 'de', 'do', 'das', 'dos', 'del', 'van', 'von']);
 // frases sobre os pais: os nomes nunca são os protagonistas (o pai pode ter o nome do filho)
 const PARENTS_RE = /(filh[oa]s?|son|daughter|pais|parents|net[oa]s?)\s+(de|of|da|do)\b/i;
@@ -292,7 +292,9 @@ function replaceNames(text: string, dict: NameDictionary, who: DocNames, stats: 
     }
     // o nome é a sequência toda, menos as palavras de ligação do início ("Filho de Tomás Langa")
     let start = 0;
-    while (start < tokens.length - 1 && (LEAD_WORDS.has(norm(tokens[start])) || (PARTICLES.has(norm(tokens[start])) && start > 0))) start++;
+    // palavras de ligação e palavras comuns no início ("Declaração da Telma") ficam
+    const lead = (t: string) => LEAD_WORDS.has(norm(t)) || (dict.generic.has(norm(t)) && !isName(t));
+    while (start < tokens.length - 1 && (lead(tokens[start]) || (PARTICLES.has(norm(tokens[start])) && start > 0))) start++;
     const at = start === 0 ? 0 : run.indexOf(tokens[start], run.indexOf(tokens[start - 1]) + tokens[start - 1].length);
     const prefix = run.slice(0, at);
     const rest = tokens.slice(start).filter((t) => !PARTICLES.has(norm(t)) || tokens.length === 1);
@@ -513,8 +515,12 @@ export function anonymizeDocument(source: InviteDoc, opts: AnonymizeOptions): { 
         if (node.props.action) node.props.action = anonymizeAction(node.props.action, report, anonText);
         break;
       case 'icon':
+        if (node.props.action) node.props.action = anonymizeAction(node.props.action, report, anonText);
+        break;
       case 'container':
         if (node.props.action) node.props.action = anonymizeAction(node.props.action, report, anonText);
+        // títulos do acordeão ("Declaração da …")
+        if (node.props.accordion) node.props.accordion = { ...node.props.accordion, titles: node.props.accordion.titles.map((t) => anonText(t)) };
         break;
       case 'decoration':
         // uma decoração é transparente e tem o tamanho da imagem: a fotografia de exemplo

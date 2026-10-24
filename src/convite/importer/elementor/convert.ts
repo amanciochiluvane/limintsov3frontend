@@ -6,7 +6,7 @@
 //  - Ids estáveis: cada nó usa o id do Elementor (reimportar dá os mesmos ids).
 //  - Nada inseguro passa: scripts e CSS dos widgets HTML ficam de fora (relatório).
 //  - Tudo o que não é convertido fica no relatório, para revisão.
-import type { Action, Animation, Breakpoint, Divider, Fill, Frame, InviteDoc, Node, NodeOf, Spacing, Style } from '../../documento/schema';
+import type { Accordion, Action, Animation, Breakpoint, Divider, Fill, Frame, InviteDoc, Node, NodeOf, Spacing, Style } from '../../documento/schema';
 import { BREAKPOINTS, BREAKPOINT_CANVAS, SCHEMA_VERSION } from '../../documento/schema';
 import { DEFAULT_THEME } from '../../documento/factory';
 import { parsePhpOrJson, type WordPressData, type WpPost } from '../wordpress';
@@ -485,7 +485,9 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
     case 'text-editor':
       return finish(base(el, 'text', parent, merge(textStyle(s, ctx, 'typography', 'text_color', 'align'), adv), { html: String(s.editor ?? ''), tag: 'div' }));
     case 'blockquote': {
-      const html = `<p><em>“${escapeHtml(String(s.blockquote_content ?? ''))}”</em></p>${s.author_name ? `<p>— ${escapeHtml(String(s.author_name))}</p>` : ''}`;
+      // o texto é simples, mas as quebras de linha (<br> ou Enter) mostravam-se no convite original
+      const breaks = (v: unknown) => escapeHtml(String(v ?? '').trim()).replace(/&lt;br\s*\/?&gt;/gi, '<br>').replace(/\r?\n/g, '<br>');
+      const html = `<p><em>“${breaks(s.blockquote_content)}”</em></p>${s.author_name ? `<p>— ${breaks(s.author_name)}</p>` : ''}`;
       return finish(base(el, 'text', parent, merge(textStyle(s, ctx, 'content_typography', 'content_text_color', 'alignment'), adv), { html, tag: 'div' }));
     }
     case 'image': {
@@ -647,6 +649,7 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
       bump(ctx.report.ignorados, 'eael-post-grid (lista de felicitações: incluída no bloco Felicitações)');
       return [];
     case 'nested-accordion':
+      return convertAccordion(el, s, parent, ctx, sectionId, adv);
     case 'nested-tabs':
     case 'nested-carousel': {
       // conteúdo aberto num contentor (o acordeão nativo fica para depois)
@@ -670,6 +673,62 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
       bump(ctx.report.ignorados, `widget ${el.widgetType}`);
       return [];
   }
+}
+
+/**
+ * O CSS da página tem efeitos de desenho? O mais comum ("html, body { overflow-x: hidden }",
+ * para não haver deslocamento lateral) já é o comportamento do convite e não conta.
+ */
+export function hasDesignCss(css: string): boolean {
+  const harmless = (decls: string) => decls.split(';').every((d) => !d.trim() || /^\s*(max-width|overflow(-x)?)\s*:/.test(d));
+  const rest = css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    // "@supports not (overflow: clip) { html, body { overflow-x: hidden } }"
+    .replace(/@supports[^{]*\{\s*[^{}]*\{([^{}]*)\}\s*\}/g, (all, decls: string) => (harmless(decls) ? '' : all))
+    .replace(/(^|\})\s*(?:html|body)\s*(?:,\s*(?:html|body)\s*)*\{([^}]*)\}/g, (all, before: string, decls: string) => (harmless(decls) ? before : all))
+    .trim();
+  return /\{[^}]*:[^}]*\}/.test(rest);
+}
+
+/** Só tem a lista de felicitações (eael-post-grid), sem mais nada. */
+const onlyGuestbookList = (el: ElementorElement): boolean =>
+  el.widgetType === 'eael-post-grid' ||
+  (!el.widgetType || el.widgetType === 'nested-accordion') && (el.elements ?? []).length > 0 && (el.elements ?? []).every(onlyGuestbookList);
+
+/**
+ * Acordeão do Elementor → acordeão nativo: cada item é um contentor com o seu título.
+ * Os itens que só tinham a lista de felicitações saem (o bloco Felicitações já mostra as mensagens).
+ */
+function convertAccordion(el: ElementorElement, s: Settings, parent: string, ctx: Ctx, sectionId: string, adv: RStyle): string[] {
+  const titles = ((s.items as { item_title?: string }[] | undefined) ?? []).map((it) => String(it.item_title ?? '').trim());
+  const items = (el.elements ?? []).map((child, i) => ({ child, title: titles[i] || `Item ${i + 1}` }))
+    .filter(({ child }) => (child.elements ?? []).length > 0 && !onlyGuestbookList(child));
+  if (items.length === 0) { bump(ctx.report.ignorados, 'nested-accordion (só com a lista de felicitações)'); return []; }
+
+  const icon = String((s.accordion_item_title_icon as { value?: string } | undefined)?.value ?? '');
+  const radius = dimensions(s.accordion_border_radius)?.[0];
+  const accordion: Accordion = {
+    titles: items.map((it) => it.title),
+    open: s.default_state === 'all_collapsed' ? 'none' : 'first',
+    icon: /plus/.test(icon) ? 'plus' : 'chevron',
+    headerColor: color(s, 'normal_title_color', ctx.kit),
+    headerFill: background(s, 'accordion_background_normal', ctx, 'desktop'),
+    borderColor: color(s, 'accordion_border_normal_color', ctx.kit),
+    ...(radius !== undefined ? { radius: Math.min(60, Math.max(0, radius)) } : {}),
+  };
+  const st = mergeR({ desktop: { direction: 'column', gap: 10, width: '100%', padding: [0, 0, 0, 0] } }, typography(s, 'title_typography', ctx.kit), adv);
+  const box = add(ctx, base(el, 'container', parent, merge(st), { accordion }, { children: [] } as Partial<Node>));
+  bump(ctx.report.convertidos, 'nested-accordion (acordeão)');
+  for (const { child } of items) {
+    for (const id of convertElement(child, box.id, ctx, sectionId)) {
+      if (ctx.nodes[id].position === 'free') { ctx.nodes[id].parent = sectionId; (ctx.nodes[sectionId] as NodeOf<'section'>).children.push(id); }
+      else (box as NodeOf<'container'>).children.push(id);
+    }
+  }
+  // um item pode ter dado mais (ou menos) do que um nó: os títulos acompanham os filhos que ficaram
+  const nChildren = (box as NodeOf<'container'>).children.length;
+  accordion.titles = Array.from({ length: nChildren }, (_, i) => accordion.titles[i] ?? `Item ${i + 1}`);
+  return [box.id];
 }
 
 /**
@@ -918,7 +977,7 @@ export function convertElementorPage(post: WpPost, wp: WordPressData, opts: Conv
 
   // fundo da página: definições da página (PHP serializado) ou, na falta delas, o fundo global do tema
   const pageSettings = (post.meta._elementor_page_settings ? parsePhpOrJson(post.meta._elementor_page_settings) : null) ?? {};
-  if (typeof pageSettings.custom_css === 'string' && pageSettings.custom_css.trim()) {
+  if (typeof pageSettings.custom_css === 'string' && hasDesignCss(pageSettings.custom_css)) {
     report.avisos.push('CSS personalizado da página não importado (efeitos feitos à mão: rever no editor)');
   }
   const pageBg = withOverlay(background(pageSettings, 'background', ctx, 'desktop'), pageSettings, ctx)

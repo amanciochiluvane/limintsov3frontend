@@ -68,6 +68,7 @@ describe('anonymizeDocument', () => {
     { type: 'image', props: { src: 'https://in.limintso.com/wp-content/uploads/flores.png', alt: '', mask: 'none' } } as Partial<Node>,
     { type: 'gallery', props: { source: 'custom', images: [{ src: 'https://x/1.jpg', alt: '' }], layout: 'grid', columns: 2 } } as Partial<Node>,
     { type: 'video', props: { url: 'https://youtu.be/abc', autoplay: false, muted: true, loop: false, controls: true } } as Partial<Node>,
+    { type: 'container', children: [], props: { accordion: { titles: ['Declaração da Telma', 'Declaração do Ernesto'], open: 'none', icon: 'chevron' } } } as Partial<Node>,
   ]);
   const { doc: out, report } = run(doc, {
     images: {
@@ -120,6 +121,8 @@ describe('anonymizeDocument', () => {
     expect(gallery.props).toMatchObject({ source: 'evento', images: [] });
     expect(Object.values(out.nodes).find((n) => n.type === 'video')!.props).toMatchObject({ url: '' });
     expect(out.meta.title).toBe('Casamento — Modelo 1');
+    const acc = Object.values(out.nodes).find((n) => n.type === 'container' && n.props.accordion)!;
+    expect((acc.props as { accordion: { titles: string[] } }).accordion.titles).toEqual(['Declaração da {{protagonista1}}', 'Declaração do {{protagonista2}}']);
   });
 
   it('não altera o documento original', () => {

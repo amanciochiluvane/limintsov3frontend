@@ -213,10 +213,28 @@ export const SectionNode = z.object({
   }),
 });
 
+/**
+ * Acordeão: o contentor mostra cada filho como um item com título, que abre e fecha no convite.
+ * No editor os itens aparecem todos abertos, para se poder editar o conteúdo.
+ */
+export const Accordion = z.object({
+  /** Título de cada item (pela ordem dos filhos). */
+  titles: z.array(z.string()),
+  /** Itens abertos quando o convite abre. */
+  open: z.enum(['none', 'first', 'all']).default('none'),
+  icon: z.enum(['chevron', 'plus']).default('chevron'),
+  /** Fundo dos títulos: cor ou degradê. */
+  headerFill: Fill.optional(),
+  headerColor: Color.optional(),
+  borderColor: Color.optional(),
+  radius: z.number().min(0).max(60).optional(),
+});
+export type Accordion = z.infer<typeof Accordion>;
+
 export const ContainerNode = z.object({
   ...containerBase,
   type: z.literal('container'),
-  props: z.object({ action: Action.optional(), dividers }),
+  props: z.object({ action: Action.optional(), dividers, accordion: Accordion.optional() }),
 });
 
 /**

@@ -1,6 +1,6 @@
 // Criação de nós e documentos com valores por omissão sensatos.
 import { nanoid } from 'nanoid';
-import type { Frame, InviteDoc, Node, NodeOf, NodeType, Theme } from './schema';
+import type { Frame, InviteDoc, Node, NodeOf, NodeType, Opening, Theme } from './schema';
 import { SCHEMA_VERSION } from './schema';
 
 export const newId = () => nanoid(10);
@@ -98,6 +98,20 @@ export function createNode<T extends NodeType>(type: T, init: Init<T> = {}): Nod
 }
 
 /** Documento em branco com uma secção de abertura. */
+/** Envelope por omissão: papel creme, forro e lacre nas cores do tema. */
+export function defaultEnvelope(): Opening {
+  return {
+    kind: 'envelope',
+    color: '#efe6d6',
+    liner: '$primary',
+    seal: '$accent',
+    sealText: '{{protagonistas.iniciais}}',
+    label: 'Para {{convidado.nome}}',
+    textColor: '$text',
+    background: { kind: 'color', color: '$background' },
+  };
+}
+
 export function createBlankDocument(title = 'Convite'): InviteDoc {
   const section = createNode('section', {
     name: 'Abertura',

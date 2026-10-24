@@ -330,7 +330,9 @@
 .ed-preview-bar .ed-seg button { color: #888888; }
 .ed-preview-bar .ed-seg button.on { background: #E9BE5D; color: #111; }
 .ed-preview-frame { flex: 1; overflow: auto; display: flex; justify-content: center; padding: 0 16px 24px; }
-.ed-preview-device { background: #fff; height: 100%; overflow-y: auto; border-radius: 18px; transition: width .25s ease; box-shadow: 0 0 0 8px #1A1A1A, 0 0 0 9px rgba(233,190,93,.35); }
+/* o aparelho é o "ecrã" das camadas fixas do convite (envelope, ecrã de abertura): não sai da moldura */
+.ed-preview-device { position: relative; transform: translateZ(0); overflow: hidden; background: #fff; height: 100%; border-radius: 18px; transition: width .25s ease; box-shadow: 0 0 0 8px #1A1A1A, 0 0 0 9px rgba(233,190,93,.35); }
+.ed-preview-scroll { height: 100%; overflow-y: auto; }
 
 /* ── Diálogos ─────────────────────────────────────────────────────────────── */
 .ed-modal-back { position: fixed; inset: 0; z-index: 120; background: rgba(20,14,5,.55); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 16px; }

@@ -187,7 +187,8 @@ export function themeCss(theme: Theme): string {
     ...Object.entries(theme.colors).map(([k, v]) => `--inv-c-${k}:${v}`),
     ...Object.entries(theme.fonts).map(([k, v]) => `--inv-f-${k}:'${v.replace(/'/g, '')}', serif`),
   ];
-  return `.inv-root{${vars.join(';')}}`;
+  // .inv-opening: a abertura em envelope fica fora de .inv-root (fixa ao ecrã), com as mesmas cores
+  return `.inv-root,.inv-opening{${vars.join(';')}}`;
 }
 
 /** Intervalos de largura de cada aparelho (para esconder só nesse aparelho). */

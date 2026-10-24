@@ -398,6 +398,23 @@ export const Theme = z.object({
 });
 export type Theme = z.infer<typeof Theme>;
 
+/**
+ * Abertura animada que aparece antes do convite publicado: um envelope fechado com lacre e
+ * o nome do convidado; ao tocar, o envelope abre, o cartão sobe e o convite aparece.
+ * Os textos aceitam variáveis ({{convidado.nome}}, {{protagonistas.iniciais}}, ...).
+ */
+export const Opening = z.object({
+  kind: z.literal('envelope'),
+  color: Color, // papel do envelope
+  liner: Color, // forro (interior da aba)
+  seal: Color, // lacre
+  sealText: z.string(), // gravado no lacre (ex.: iniciais)
+  label: z.string(), // por baixo do envelope (ex.: "Para {{convidado.nome}}")
+  textColor: Color,
+  background: Fill, // fundo atrás do envelope
+});
+export type Opening = z.infer<typeof Opening>;
+
 export const InviteDoc = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   meta: z.object({ title: z.string(), locale: z.enum(['pt', 'en']) }),
@@ -413,6 +430,7 @@ export const InviteDoc = z.object({
     }).optional(),
     /** No computador mostra um código QR para abrir o convite no telemóvel. */
     desktopLock: z.boolean().optional(),
+    opening: Opening.optional(),
   }),
   root: z.array(z.string()),
   nodes: z.record(z.string(), Node),

@@ -11,6 +11,7 @@ import { Countdown, Gallery, MapEmbed, Rsvp, Video, type RsvpHandler } from './w
 import { Guestbook, Lottie, MusicPlayer, type GuestbookHandler } from './extras';
 import { SectionDividers } from './dividers';
 import { DesktopLock, useIsDesktop } from './DesktopLock';
+import { Envelope } from './Envelope';
 import './invite.css';
 
 export type RenderMode = 'edit' | 'preview' | 'live';
@@ -44,9 +45,11 @@ export interface InviteRendererProps {
   textEditor?: (node: NodeOf<'text'>, attrs: Common) => ReactNode;
   className?: string;
   style?: CSSProperties;
+  /** Sem a abertura (envelope), ex.: nas miniaturas. */
+  noOpening?: boolean;
 }
 
-export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction, editingTextId, textEditor, className, style }: InviteRendererProps) {
+export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction, editingTextId, textEditor, className, style, noOpening }: InviteRendererProps) {
   const css = useMemo(() => documentCss(doc), [doc]);
   const musicSrc = doc.page.music?.source === 'evento' ? ctx.evento?.musica : doc.page.music?.src;
   const isDesktop = useIsDesktop();
@@ -55,9 +58,13 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
   useGoogleFonts(useMemo(() => usedFonts(doc), [doc]));
   const rootRef = useRef<HTMLDivElement>(null);
   const [coverOpened, setCoverOpened] = useState(false);
-  // as animações só começam depois de abrir o convite (senão correm por trás da capa)
+  // envelope: só para o convidado (convite publicado e pré-visualização), nunca na tela do editor
+  const opening = mode !== 'edit' && !noOpening ? doc.page.opening : undefined;
+  const [envelopeGone, setEnvelopeGone] = useState(false);
+  // as animações só começam depois de abrir o convite (senão correm por trás da capa ou do envelope)
   const hasCover = useMemo(() => doc.root.some((id) => (doc.nodes[id] as NodeOf<'section'> | undefined)?.props.cover), [doc.root, doc.nodes]);
-  useEntranceAnimations(rootRef, (mode === 'live' || mode === 'preview') && (!hasCover || coverOpened));
+  useEntranceAnimations(rootRef, (mode === 'live' || mode === 'preview') && (!hasCover || coverOpened) && (!opening || envelopeGone));
+  const startMusic = useCallback(() => window.dispatchEvent(new Event('inv:open')), []);
   const openCover = useCallback(() => {
     setCoverOpened(true);
     window.dispatchEvent(new Event('inv:open')); // o leitor de música começa a tocar
@@ -86,6 +93,9 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
         {doc.root.map((id) => <NodeView key={id} id={id} />)}
         {musicSrc && mode !== 'edit' && <MusicPlayer src={musicSrc} autoplay={doc.page.music!.autoplay} />}
       </div>
+      {opening && !envelopeGone && (
+        <Envelope opening={opening} ctx={env.ctx} live={mode === 'live'} onOpen={startMusic} onDone={() => setEnvelopeGone(true)} />
+      )}
     </Env.Provider>
   );
 }

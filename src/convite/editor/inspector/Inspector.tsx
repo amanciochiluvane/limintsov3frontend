@@ -1,7 +1,8 @@
 // Painel da direita: propriedades da seleção (ou da página, sem seleção).
 import { useState } from 'react';
-import { LuCopy, LuLock, LuMousePointer2, LuTrash2, LuX } from 'react-icons/lu';
-import type { Node } from '../../documento/schema';
+import { LuCopy, LuLock, LuMail, LuMousePointer2, LuPlay, LuTrash2, LuX } from 'react-icons/lu';
+import { defaultEnvelope } from '../../documento/factory';
+import type { Node, Opening } from '../../documento/schema';
 import { htmlToText } from '../../documento/sanitize';
 import { labelOf } from '../canvas/useDrag';
 import { deleteNodes, duplicateNodes, setPage } from '../state/ops';
@@ -9,7 +10,7 @@ import { useEditor, useEditorStore } from '../state/store';
 import { usePickImage } from '../shell/ImagePicker';
 import { AdvancedTab } from './AdvancedTab';
 import { ContentTab } from './ContentTab';
-import { FillField, Group, NumberField, Row, TextField, Toggle } from './controls';
+import { ColorField, FillField, Group, NumberField, Row, TextField, Toggle } from './controls';
 import { StyleTab } from './StyleTab';
 
 type Tab = 'content' | 'style' | 'advanced';
@@ -83,6 +84,7 @@ function PageSettings({ onClose }: { onClose?: () => void }) {
           </Row>
           <div className="ed-hint">Num computador, o convidado vê um código QR para abrir o convite no telemóvel (onde o convite foi pensado para ser visto). Telemóveis e tablets veem o convite normalmente.</div>
         </Group>
+        <OpeningSettings />
         <MusicSettings />
         <div className="ed-insp-empty">
           <LuMousePointer2 size={22} />
@@ -122,6 +124,44 @@ function MusicSettings() {
       )}
       {music && <Row label="Tocar ao abrir"><Toggle value={autoplay} onChange={(v) => set({ ...music, autoplay: v })} /></Row>}
       <div className="ed-hint">Aparece um botão de música no canto do convite. Por regra dos browsers, o som só começa depois do primeiro toque do convidado.</div>
+    </Group>
+  );
+}
+
+/** Abertura em envelope: o convidado toca no envelope e o convite aparece. */
+function OpeningSettings() {
+  const store = useEditorStore();
+  const page = useEditor((s) => s.doc.page);
+  const pick = usePickImage();
+  const opening = page.opening;
+  const set = (next: Opening | undefined) => setPage(store.getState().ydoc, { ...page, opening: next });
+  const patch = (p: Partial<Opening>) => opening && set({ ...opening, ...p });
+  return (
+    <Group title="Abertura">
+      <div className="ed-seg ed-seg-block" style={{ marginBottom: 8 }}>
+        <button className={!opening ? 'on' : ''} onClick={() => set(undefined)}>Nenhuma</button>
+        <button className={opening ? 'on' : ''} onClick={() => !opening && set(defaultEnvelope())}><LuMail size={14} /> Envelope</button>
+      </div>
+      {opening && (
+        <>
+          <Row label="Envelope"><ColorField value={opening.color} allowEmpty={false} onChange={(c) => c && patch({ color: c })} /></Row>
+          <Row label="Forro"><ColorField value={opening.liner} allowEmpty={false} onChange={(c) => c && patch({ liner: c })} /></Row>
+          <Row label="Lacre"><ColorField value={opening.seal} allowEmpty={false} onChange={(c) => c && patch({ seal: c })} /></Row>
+          <Row label="No lacre"><TextField value={opening.sealText} placeholder="M & J" onChange={(sealText) => patch({ sealText })} /></Row>
+          <Row label="Legenda"><TextField value={opening.label} placeholder="Para {{convidado.nome}}" onChange={(label) => patch({ label })} /></Row>
+          <Row label="Texto"><ColorField value={opening.textColor} allowEmpty={false} onChange={(c) => c && patch({ textColor: c })} /></Row>
+          <div className="ed-hint" style={{ marginTop: 0 }}>Fundo atrás do envelope:</div>
+          <FillField value={opening.background} onChange={(background) => patch({ background: background ?? { kind: 'none' } })} onPickImage={pick} />
+          <button className="ed-btn" style={{ width: '100%', marginTop: 10 }} onClick={() => store.getState().setPreviewOpen(true)}>
+            <LuPlay size={14} /> Ver a abertura
+          </button>
+        </>
+      )}
+      <div className="ed-hint">
+        {opening
+          ? <>O convidado vê o envelope fechado com o seu nome e toca para o abrir; a música começa nesse toque. <code>{'{{convidado.nome}}'}</code> e <code>{'{{protagonistas.iniciais}}'}</code> mudam para cada convidado.</>
+          : 'Antes do convite, o convidado vê um envelope fechado com o seu nome e abre-o com um toque.'}
+      </div>
     </Group>
   );
 }

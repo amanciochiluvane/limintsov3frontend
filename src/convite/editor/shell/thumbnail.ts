@@ -58,7 +58,7 @@ export async function captureThumbnail(doc: InviteDoc, ctx: InviteContext): Prom
   const root = createRoot(host);
   try {
     root.render(createElement(InviteRenderer, {
-      doc, mode: 'preview', ctx,
+      doc, mode: 'preview', ctx, noOpening: true,
       style: { ['--inv-vh' as string]: `${H / 100}px`, minHeight: H },
     }));
     // fontes e imagens do primeiro ecrã (no máximo 8 s)

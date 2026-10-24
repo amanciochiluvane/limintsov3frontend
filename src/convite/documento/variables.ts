@@ -32,6 +32,7 @@ export const VARIABLES: VariableDef[] = [
   { key: 'protagonistas', label: 'Nomes dos protagonistas', sample: 'Maria & João' },
   { key: 'protagonista1', label: '1.º protagonista', sample: 'Maria' },
   { key: 'protagonista2', label: '2.º protagonista', sample: 'João' },
+  { key: 'protagonistas.iniciais', label: 'Iniciais dos protagonistas', sample: 'M & J' },
   { key: 'evento.data', label: 'Data do evento', sample: '12 de dezembro de 2026' },
   { key: 'evento.dia', label: 'Dia', sample: '12' },
   { key: 'evento.mes', label: 'Mês', sample: 'dezembro' },
@@ -68,6 +69,11 @@ function joinNames(names: string[] | undefined, locale: 'pt' | 'en') {
   return `${names.slice(0, -1).join(', ')} ${locale === 'en' ? '&' : '&'} ${names[names.length - 1]}`;
 }
 
+function initials(names: string[] | undefined) {
+  const letters = (names ?? []).map((n) => n.trim().charAt(0).toLocaleUpperCase()).filter(Boolean).slice(0, 2);
+  return letters.length ? letters.join(' & ') : null;
+}
+
 /** Valor de uma variável; `null` quando não há dados (o editor mostra o exemplo). */
 export function variableValue(key: string, ctx: InviteContext): string | null {
   const locale = ctx.locale ?? 'pt';
@@ -81,6 +87,7 @@ export function variableValue(key: string, ctx: InviteContext): string | null {
     case 'protagonistas': return joinNames(ev.protagonistas, locale) || null;
     case 'protagonista1': return ev.protagonistas?.[0]?.trim() || null;
     case 'protagonista2': return ev.protagonistas?.[1]?.trim() || null;
+    case 'protagonistas.iniciais': return initials(ev.protagonistas);
     case 'evento.data': return parts?.data ?? null;
     case 'evento.dia': return parts?.dia ?? null;
     case 'evento.mes': return parts?.mes ?? null;

@@ -29,6 +29,21 @@ describe('operações do editor', () => {
     expect(validateStructure(s().doc)).toEqual([]);
   });
 
+  it('mantém as fontes próprias do documento e junta novas sem repetir', () => {
+    const font = { family: 'Letra Fina', src: 'https://exemplo/letra.woff2', weight: '400', style: 'normal' as const };
+    const store = createEditorStore({ ...createBlankDocument('Teste'), customFonts: [font] }, {});
+    const s = () => store.getState();
+    expect(s().doc.customFonts).toEqual([font]);
+    // outras alterações à página não as perdem
+    ops.setPage(s().ydoc, { ...s().doc.page, contentWidth: 900 });
+    expect(s().doc.customFonts).toEqual([font]);
+    const other = { ...font, family: 'Outra', src: 'https://exemplo/outra.woff2' };
+    ops.addCustomFonts(s().ydoc, [font, other]);
+    expect(s().doc.customFonts).toEqual([font, other]);
+    s().undo();
+    expect(s().doc.customFonts).toEqual([font]);
+  });
+
   it('atualiza só os nós alterados (referências estáveis para o React.memo)', () => {
     const { s, section } = setup();
     const [a, b] = section().children;

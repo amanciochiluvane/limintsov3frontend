@@ -9,7 +9,7 @@ import { createStore, useStore, type StoreApi } from 'zustand';
 import type { Breakpoint, InviteDoc, Node } from '../../documento/schema';
 import type { InviteContext } from '../../documento/variables';
 import { LOCAL } from './ops';
-import { docRoot, readDoc, writeDoc, yToNode } from './ydoc';
+import { customFontsOf, docRoot, readDoc, writeDoc, yToNode } from './ydoc';
 
 export type LeftTab = 'add' | 'layers' | 'theme';
 export type AddTab = 'elements' | 'sections' | 'decorations' | 'uploads';
@@ -174,13 +174,15 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
       }
     }
 
+    const { customFonts: _previousFonts, ...prevRest } = prev;
     const doc: InviteDoc = {
-      ...prev,
+      ...(metaChanged ? prevRest : prev),
       ...(metaChanged
         ? {
             meta: r.meta.get('meta') as InviteDoc['meta'],
             theme: r.meta.get('theme') as InviteDoc['theme'],
             page: r.meta.get('page') as InviteDoc['page'],
+            ...customFontsOf(r.meta),
           }
         : {}),
       root: rootChanged ? r.root.toArray() : prev.root,

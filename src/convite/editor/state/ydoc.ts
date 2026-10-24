@@ -1,6 +1,6 @@
 // Documento colaborativo (Yjs).
 //
-//   meta   Y.Map   schemaVersion, meta, theme, page (valores JSON simples)
+//   meta   Y.Map   schemaVersion, meta, theme, page, customFonts (valores JSON simples)
 //   root   Y.Array ids das secções, de cima para baixo
 //   nodes  Y.Map   id → Y.Map do nó
 //
@@ -79,6 +79,8 @@ export function writeDoc(ydoc: Y.Doc, doc: InviteDoc, origin: unknown = 'system'
     r.meta.set('meta', clone(doc.meta));
     r.meta.set('theme', clone(doc.theme));
     r.meta.set('page', clone(doc.page));
+    if (doc.customFonts?.length) r.meta.set('customFonts', clone(doc.customFonts));
+    else r.meta.delete('customFonts');
     r.root.delete(0, r.root.length);
     r.root.push([...doc.root]);
     for (const k of [...r.nodes.keys()]) r.nodes.delete(k);
@@ -96,9 +98,16 @@ export function readDoc(ydoc: Y.Doc): InviteDoc | null {
     meta: clone(r.meta.get('meta')) as InviteDoc['meta'],
     theme: clone(r.meta.get('theme')) as InviteDoc['theme'],
     page: clone(r.meta.get('page')) as InviteDoc['page'],
+    ...customFontsOf(r.meta),
     root: r.root.toArray(),
     nodes,
   };
+}
+
+/** Fontes próprias do documento (só presentes quando existem, como no esquema). */
+export function customFontsOf(meta: Y.Map<unknown>): Pick<InviteDoc, 'customFonts'> {
+  const fonts = meta.get('customFonts') as InviteDoc['customFonts'] | undefined;
+  return fonts?.length ? { customFonts: clone(fonts) } : {};
 }
 
 export function styleMap(m: YNode, bp: Breakpoint, create: boolean): Y.Map<unknown> | undefined {

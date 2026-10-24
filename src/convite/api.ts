@@ -1,6 +1,6 @@
 // Cliente da API do editor de convites (/api/convites).
 import axios from 'axios';
-import type { InviteDoc } from './documento/schema';
+import type { InviteDoc, Node, Theme } from './documento/schema';
 
 const api = axios.create({
   baseURL: `${import.meta.env.VITE_APP_BACKEND_URL}/api/convites`,
@@ -57,6 +57,24 @@ export interface TemplateAdmin extends TemplateResumo {
 
 export type TemplatePatch = Partial<Pick<TemplateAdmin, 'nome' | 'categoria' | 'ativo' | 'ordem'>>;
 
+/** Secção de um template do catálogo, para inserir noutro convite. */
+export interface SeccaoTemplate {
+  ref: string;
+  template_id: number;
+  template_nome: string;
+  tipo: string;
+  root_id: string;
+  nodes: Record<string, Node>;
+  theme: Theme;
+  custom_fonts: NonNullable<InviteDoc['customFonts']>;
+}
+
+export interface SeccoesPagina {
+  tipos: { key: string; label: string; total: number }[];
+  total: number;
+  items: SeccaoTemplate[];
+}
+
 export const TEMPLATE_CATEGORIES = ['Casamento', 'Noivado', 'Chá', 'Aniversário', 'Batizado', 'Graduação', 'Corporativo', 'Outro'];
 
 export interface Versao { id: number; numero: number; nome: string | null; tipo: 'automatica' | 'nomeada' | 'publicacao'; created_at: string; publicada?: boolean }
@@ -91,6 +109,8 @@ export const conviteApi = {
   atualizarTemplates: (ids: number[], patch: Omit<TemplatePatch, 'nome'>) =>
     api.patch<{ atualizados: number }>('/admin/templates', { ids, ...patch }).then((r) => r.data),
 
+  seccoes: (params: { tipo?: string; offset?: number; limit?: number } = {}) =>
+    api.get<SeccoesPagina>('/seccoes', { params }).then((r) => r.data),
   assets: (params: { tipo?: string; categoria?: string; q?: string } = {}) => api.get<AssetDTO[]>('/assets', { params }).then((r) => r.data),
 
   upload: async (file: File, onProgress?: (pct: number) => void) => {

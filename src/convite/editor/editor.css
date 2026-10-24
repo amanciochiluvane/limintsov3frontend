@@ -176,6 +176,9 @@
 .ed-preset-name { padding: 8px 10px; font-weight: 500; font-size: 12px; border-top: 1px solid var(--ed-border); }
 .ed-decos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .ed-deco-cats { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 2px 4px; }
+.ed-sections { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.ed-seg-block { display: flex; width: 100%; }
+.ed-seg-block button { flex: 1; }
 .ed-chip.on { background: var(--ed-text); color: #fff; }
 .ed-deco {
   aspect-ratio: 1; border: 1px solid var(--ed-border); border-radius: var(--ed-radius); background: var(--ed-surface-2);

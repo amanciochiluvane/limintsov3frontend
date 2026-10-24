@@ -1,16 +1,17 @@
 // Painel "Adicionar": elementos, secções prontas, decorações e imagens.
 import { useEffect, useMemo, useState } from 'react';
 import { LuSearch, LuUpload } from 'react-icons/lu';
-import { apiError, conviteApi, type AssetDTO } from '../../api';
-import { createNode } from '../../documento/factory';
-import type { InviteDoc } from '../../documento/schema';
+import { apiError, conviteApi, type AssetDTO, type SeccoesPagina } from '../../api';
+import { cloneSubtree, createNode } from '../../documento/factory';
+import type { InviteDoc, Node } from '../../documento/schema';
 import { InviteRenderer } from '../../render/InviteRenderer';
 import { BUILTIN_DECORATIONS, DECORATION_CATEGORIES, insertColors, type BuiltinDecoration } from '../library/decorations';
 import { ELEMENT_GROUPS } from '../library/elements';
-import { SECTION_PRESETS, type SectionPreset } from '../library/sections';
+import { SECTION_PRESETS, type SectionPreset, type Subtree } from '../library/sections';
 import { usePickImage } from '../shell/ImagePicker';
 import { useEditor, useEditorStore, type DragInsert } from '../state/store';
 import { insertSubtree } from '../state/insert';
+import { addCustomFonts } from '../state/ops';
 
 const TABS = [
   { key: 'elements', label: 'Elementos' },
@@ -77,36 +78,136 @@ function ElementTile({ item }: { item: (typeof ELEMENT_GROUPS)[number]['items'][
 }
 
 function SectionsTab() {
+  const [source, setSource] = useState<'basicas' | 'modelos'>('basicas');
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {SECTION_PRESETS.map((p) => <SectionPresetTile key={p.key} preset={p} />)}
-    </div>
+    <>
+      <div className="ed-seg ed-seg-block" role="tablist" aria-label="Origem das secções">
+        <button className={source === 'basicas' ? 'on' : ''} onClick={() => setSource('basicas')}>Básicas</button>
+        <button className={source === 'modelos' ? 'on' : ''} onClick={() => setSource('modelos')}>Dos modelos</button>
+      </div>
+      {source === 'basicas'
+        ? (
+          <div className="ed-sections">
+            {SECTION_PRESETS.map((p) => <BasicSection key={p.key} preset={p} />)}
+          </div>
+        )
+        : <TemplateSections />}
+    </>
   );
 }
 
-function SectionPresetTile({ preset }: { preset: SectionPreset }) {
+const PAGE = 12;
+
+/** Secções dos templates do catálogo, por tipo, com as cores e fontes deste convite. */
+function TemplateSections() {
+  const ydoc = useEditor((s) => s.ydoc);
+  const [tipo, setTipo] = useState<string | null>(null);
+  const [data, setData] = useState<SeccoesPagina | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setData(null);
+    conviteApi.seccoes({ tipo: tipo ?? undefined, limit: PAGE })
+      .then((d) => alive && setData(d))
+      .catch((e) => alive && setError(apiError(e)));
+    return () => { alive = false; };
+  }, [tipo]);
+
+  const more = async () => {
+    if (!data) return;
+    setLoadingMore(true);
+    try {
+      const next = await conviteApi.seccoes({ tipo: tipo ?? undefined, offset: data.items.length, limit: PAGE });
+      setData({ ...next, items: [...data.items, ...next.items] });
+    } catch (e) {
+      setError(apiError(e));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="ed-deco-cats" style={{ marginTop: 10 }}>
+        <button className={`ed-chip${!tipo ? ' on' : ''}`} onClick={() => setTipo(null)}>Todas</button>
+        {(data?.tipos ?? []).map((t) => (
+          <button key={t.key} className={`ed-chip${tipo === t.key ? ' on' : ''}`} onClick={() => setTipo(tipo === t.key ? null : t.key)}>{t.label}</button>
+        ))}
+      </div>
+      <div className="ed-sections">
+        {data?.items.map((it) => (
+          <SectionThumb
+            key={it.ref}
+            name={`${data.tipos.find((t) => t.key === it.tipo)?.label ?? 'Secção'} · ${it.template_nome}`}
+            height={200}
+            customFonts={it.custom_fonts}
+            preview={{ rootId: it.root_id, nodes: it.nodes }}
+            build={() => {
+              // cópia com ids novos; as fontes próprias da secção passam para este convite
+              const sub = cloneSubtree(it.nodes, it.root_id);
+              sub.nodes[sub.rootId] = { ...sub.nodes[sub.rootId], parent: null } as Node;
+              addCustomFonts(ydoc, it.custom_fonts);
+              return sub;
+            }}
+          />
+        ))}
+      </div>
+      {data === null && !error && <div className="ed-empty">A carregar as secções dos modelos…</div>}
+      {data && data.items.length === 0 && <div className="ed-empty">Ainda não há modelos ativos com secções deste tipo.</div>}
+      {data && data.items.length < data.total && (
+        <button className="ed-btn block" style={{ marginTop: 10 }} disabled={loadingMore} onClick={more}>
+          {loadingMore ? 'A carregar…' : `Ver mais (${data.total - data.items.length})`}
+        </button>
+      )}
+      {error && <div className="ed-empty">Não foi possível carregar: {error}</div>}
+      <div className="ed-hint">As secções ficam com as cores e as fontes do tema deste convite.</div>
+    </>
+  );
+}
+
+function BasicSection({ preset }: { preset: SectionPreset }) {
+  const preview = useMemo(() => preset.build(), [preset]);
+  return <SectionThumb name={preset.name} preview={preview} build={preset.build} />;
+}
+
+/** Miniatura real de uma secção (desenhada com o tema atual), que se insere com clique ou arrasto. */
+function SectionThumb({ name, preview, build, height = 112, customFonts }: {
+  name: string;
+  /** O que a miniatura mostra. */
+  preview: Subtree;
+  /** Cria a cópia a inserir (com ids novos). */
+  build: () => Subtree;
+  height?: number;
+  customFonts?: InviteDoc['customFonts'];
+}) {
   const theme = useEditor((s) => s.doc.theme);
   const page = useEditor((s) => s.doc.page);
+  const docFonts = useEditor((s) => s.doc.customFonts);
   const context = useEditor((s) => s.context);
   const store = useEditorStore();
-  const handlers = useInsertHandlers(() => ({ label: preset.name, type: 'section', build: preset.build }));
-  // miniatura real, desenhada pelo renderizador com o tema atual
+  const handlers = useInsertHandlers(() => ({ label: name, type: 'section', build }));
   const thumbDoc = useMemo<InviteDoc>(() => {
-    const sub = preset.build();
-    return { schemaVersion: 1, meta: { title: preset.name, locale: 'pt' }, theme, page, root: [sub.rootId], nodes: sub.nodes };
-  }, [preset, theme, page]);
+    const fonts = [...(docFonts ?? []), ...(customFonts ?? [])];
+    return {
+      schemaVersion: 1, meta: { title: name, locale: 'pt' }, theme, page,
+      root: [preview.rootId], nodes: preview.nodes,
+      ...(fonts.length ? { customFonts: fonts } : {}),
+    };
+  }, [preview, theme, page, name, docFonts, customFonts]);
   const W = 390;
   const scale = 270 / W;
   return (
     // div e não button: a miniatura contém botões reais do convite (botão dentro de botão é inválido)
-    <div className="ed-preset" role="button" tabIndex={0} {...handlers} title={preset.name}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); insertSubtree(store, preset.build()); } }}>
-      <div className="ed-preset-thumb" inert>
+    <div className="ed-preset" role="button" tabIndex={0} {...handlers} title={name}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); insertSubtree(store, build()); } }}>
+      <div className="ed-preset-thumb" style={{ height }} inert>
         <div style={{ width: W, transform: `scale(${scale})` }}>
           <InviteRenderer doc={thumbDoc} mode="edit" ctx={context} style={{ ['--inv-vh' as string]: '3px' }} />
         </div>
       </div>
-      <div className="ed-preset-name">{preset.name}</div>
+      <div className="ed-preset-name">{name}</div>
     </div>
   );
 }

@@ -252,6 +252,17 @@ export function setPage(ydoc: Y.Doc, page: InviteDoc['page']) {
   tx(ydoc, () => docRoot(ydoc).meta.set('page', JSON.parse(JSON.stringify(page))));
 }
 
+/** Junta fontes próprias ao documento (ex.: secção copiada de um template), sem repetir. */
+export function addCustomFonts(ydoc: Y.Doc, fonts: NonNullable<InviteDoc['customFonts']>) {
+  if (!fonts.length) return;
+  const meta = docRoot(ydoc).meta;
+  const current = (meta.get('customFonts') as InviteDoc['customFonts']) ?? [];
+  const key = (f: (typeof fonts)[number]) => `${f.family}|${f.weight}|${f.style}`;
+  const have = new Set(current.map(key));
+  const added = fonts.filter((f) => !have.has(key(f)));
+  if (added.length) tx(ydoc, () => meta.set('customFonts', JSON.parse(JSON.stringify([...current, ...added]))));
+}
+
 export function setMeta(ydoc: Y.Doc, meta: InviteDoc['meta']) {
   tx(ydoc, () => docRoot(ydoc).meta.set('meta', JSON.parse(JSON.stringify(meta))));
 }

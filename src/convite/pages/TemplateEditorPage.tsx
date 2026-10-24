@@ -9,6 +9,7 @@ import type { InviteDoc } from '../documento/schema';
 import { EditorShell } from '../editor/EditorShell';
 import { useAutosave, type PersistenceAdapter } from '../editor/state/persistence';
 import { createEditorStore } from '../editor/state/store';
+import { captureThumbnail } from '../editor/shell/thumbnail';
 import { FullMessage, Modal } from './ConviteEditorPage';
 
 
@@ -50,6 +51,10 @@ function LoadedTemplate({ initial, onBack }: { initial: { id: number | null; nom
     const r = await conviteApi.guardarTemplate({ id: id.current ?? undefined, nome: meta.nome, categoria: meta.categoria || undefined, documento: store.getState().doc });
     id.current = r.id;
     store.getState().setSaveStatus('saved');
+    // miniatura do catálogo, em segundo plano (não atrasa nem impede a gravação)
+    captureThumbnail(store.getState().doc, SAMPLE_CONTEXT)
+      .then((blob) => conviteApi.miniaturaTemplate(r.id, blob))
+      .catch((e) => console.warn('Miniatura do template não atualizada:', e));
   };
 
   return (

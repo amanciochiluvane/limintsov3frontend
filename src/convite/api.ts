@@ -106,6 +106,11 @@ export const conviteApi = {
   templateAdmin: (id: number) => api.get<TemplateAdmin & { documento: InviteDoc }>(`/admin/templates/${id}`).then((r) => r.data),
   atualizarTemplate: (id: number, patch: TemplatePatch) =>
     api.patch<TemplateAdmin>(`/admin/templates/${id}`, patch).then((r) => r.data),
+  miniaturaTemplate: (id: number, imagem: Blob) => {
+    const form = new FormData();
+    form.append('ficheiro', imagem, `miniatura-${id}.jpg`);
+    return api.post<{ thumbnail_url: string }>(`/admin/templates/${id}/miniatura`, form).then((r) => r.data);
+  },
   atualizarTemplates: (ids: number[], patch: Omit<TemplatePatch, 'nome'>) =>
     api.patch<{ atualizados: number }>('/admin/templates', { ids, ...patch }).then((r) => r.data),
 

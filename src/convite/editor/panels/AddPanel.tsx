@@ -5,7 +5,7 @@ import { apiError, conviteApi, type AssetDTO } from '../../api';
 import { createNode } from '../../documento/factory';
 import type { InviteDoc } from '../../documento/schema';
 import { InviteRenderer } from '../../render/InviteRenderer';
-import { BUILTIN_DECORATIONS } from '../library/decorations';
+import { BUILTIN_DECORATIONS, DECORATION_CATEGORIES, insertColors, type BuiltinDecoration } from '../library/decorations';
 import { ELEMENT_GROUPS } from '../library/elements';
 import { SECTION_PRESETS, type SectionPreset } from '../library/sections';
 import { usePickImage } from '../shell/ImagePicker';
@@ -111,45 +111,70 @@ function SectionPresetTile({ preset }: { preset: SectionPreset }) {
   );
 }
 
+const normalize = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const CATEGORY_LABEL = Object.fromEntries(DECORATION_CATEGORIES.map((c) => [c.key, c.label])) as Record<string, string>;
+
 function DecorationsTab() {
   const [assets, setAssets] = useState<AssetDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [cat, setCat] = useState<string | null>(null);
   useEffect(() => {
     conviteApi.assets({ tipo: undefined }).then(setAssets).catch((e) => { setError(apiError(e)); setAssets([]); });
   }, []);
 
-  const query = q.trim().toLowerCase();
-  const builtin = BUILTIN_DECORATIONS.filter((d) => !query || d.name.toLowerCase().includes(query) || d.category.includes(query));
-  const remote = (assets ?? []).filter((a) => !query || a.nome.toLowerCase().includes(query) || a.tags.some((t) => t.includes(query)) || (a.categoria ?? '').includes(query));
-  const categories = [...new Set(remote.map((a) => a.categoria || 'outras'))];
+  // decorações incluídas e as da biblioteca do catálogo, juntas por categoria
+  const items = useMemo(() => {
+    const builtin = BUILTIN_DECORATIONS.map((d) => ({
+      key: `b:${d.key}`, name: d.name, category: d.category as string,
+      search: normalize([d.name, CATEGORY_LABEL[d.category], ...(d.tags ?? [])].join(' ')),
+      preview: <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: d.svg }} />,
+      make: () => makeBuiltin(d),
+    }));
+    const remote = (assets ?? []).map((a) => ({
+      key: `a:${a.id}`, name: a.nome, category: a.categoria || 'outras',
+      search: normalize([a.nome, a.categoria ?? '', ...a.tags].join(' ')),
+      preview: a.svg ? <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: a.svg }} /> : <img src={a.url ?? ''} alt="" loading="lazy" />,
+      make: () => createNode('decoration', { name: a.nome, props: { assetId: a.id, svg: a.svg ?? undefined, src: a.svg ? undefined : a.url ?? undefined }, style: { desktop: { width: a.largura ?? 200, height: a.altura ?? 200 } } }),
+    }));
+    return [...builtin, ...remote];
+  }, [assets]);
+
+  const query = normalize(q.trim());
+  const visible = items.filter((d) => (!cat || d.category === cat) && (!query || d.search.includes(query)));
+  // pela ordem da biblioteca; categorias novas do catálogo no fim
+  const present = new Set(items.map((d) => d.category));
+  const categories = [...DECORATION_CATEGORIES.map((c) => c.key as string).filter((c) => present.has(c)), ...[...present].filter((c) => !CATEGORY_LABEL[c])];
+  const groups = (cat ? [cat] : categories).map((c) => ({ c, list: visible.filter((d) => d.category === c) })).filter((g) => g.list.length);
 
   return (
     <>
-      <div className="ed-search"><LuSearch size={15} /><input placeholder="Procurar flores, anéis, molduras…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      <div className="ed-group-title">Essenciais</div>
-      <div className="ed-decos">
-        {builtin.map((d) => (
-          <DecoTile key={d.key} name={d.name} preview={<span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: d.svg }} />} make={() => createNode('decoration', { name: d.name, props: { svg: d.svg }, style: { desktop: { width: d.w, height: d.h } } })} />
+      <div className="ed-search"><LuSearch size={15} /><input placeholder="Procurar flores, alianças, molduras…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="ed-deco-cats">
+        <button className={`ed-chip${!cat ? ' on' : ''}`} onClick={() => setCat(null)}>Todas</button>
+        {categories.map((c) => (
+          <button key={c} className={`ed-chip${cat === c ? ' on' : ''}`} onClick={() => setCat(cat === c ? null : c)}>{CATEGORY_LABEL[c] ?? c}</button>
         ))}
       </div>
-      {categories.map((cat) => (
-        <div key={cat}>
-          <div className="ed-group-title">{cat}</div>
+      {groups.map(({ c, list }) => (
+        <div key={c}>
+          <div className="ed-group-title">{CATEGORY_LABEL[c] ?? c}</div>
           <div className="ed-decos">
-            {remote.filter((a) => (a.categoria || 'outras') === cat).map((a) => (
-              <DecoTile key={a.id} name={a.nome}
-                preview={a.svg ? <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: a.svg }} /> : <img src={a.url ?? ''} alt="" loading="lazy" />}
-                make={() => createNode('decoration', { name: a.nome, props: { assetId: a.id, svg: a.svg ?? undefined, src: a.svg ? undefined : a.url ?? undefined }, style: { desktop: { width: a.largura ?? 200, height: a.altura ?? 200 } } })} />
-            ))}
+            {list.map((d) => <DecoTile key={d.key} name={d.name} preview={d.preview} make={d.make} />)}
           </div>
         </div>
       ))}
+      {groups.length === 0 && assets !== null && <div className="ed-empty">Nenhuma decoração encontrada.</div>}
       {assets === null && <div className="ed-empty">A carregar a biblioteca…</div>}
-      {error && <div className="ed-empty">Biblioteca indisponível: {error}</div>}
+      {error && <div className="ed-empty">Biblioteca do catálogo indisponível: {error}</div>}
+      <div className="ed-hint">Dica: as decorações de linha seguem a cor de destaque do tema. Pode mudar cada cor no painel da direita.</div>
     </>
   );
 }
+
+/** Decoração incluída no editor, já com a cor base ligada à cor de destaque do tema. */
+const makeBuiltin = (d: BuiltinDecoration) =>
+  createNode('decoration', { name: d.name, props: { svg: d.svg, colors: insertColors(d) }, style: { desktop: { width: d.w, height: d.h } } });
 
 function DecoTile({ name, preview, make }: { name: string; preview: React.ReactNode; make: () => ReturnType<typeof createNode> }) {
   const handlers = useInsertHandlers(() => ({

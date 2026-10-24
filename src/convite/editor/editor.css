@@ -175,6 +175,8 @@
 .ed-preset-thumb > div { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
 .ed-preset-name { padding: 8px 10px; font-weight: 500; font-size: 12px; border-top: 1px solid var(--ed-border); }
 .ed-decos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ed-deco-cats { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 2px 4px; }
+.ed-chip.on { background: var(--ed-text); color: #fff; }
 .ed-deco {
   aspect-ratio: 1; border: 1px solid var(--ed-border); border-radius: var(--ed-radius); background: var(--ed-surface-2);
   display: grid; place-items: center; cursor: grab; padding: 10px; transition: all .15s; touch-action: none;

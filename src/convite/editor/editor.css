@@ -313,6 +313,8 @@
   border: 1px solid var(--ed-border); border-radius: 10px; box-shadow: var(--ed-shadow-lg); pointer-events: auto; white-space: nowrap;
 }
 .ed-float .ed-icon-btn { width: 30px; height: 30px; }
+/* ecrãs táteis: botões do tamanho de um dedo */
+@media (pointer: coarse) { .ed-float .ed-icon-btn { width: 40px; height: 40px; } }
 
 .ed-add-section {
   position: absolute; left: 50%; transform: translate(-50%, -50%); pointer-events: auto; z-index: 6;
@@ -336,6 +338,13 @@
 .ed-modal h3 { margin: 0 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .ed-modal p { margin: 0 0 16px; color: var(--ed-text-2); }
 .ed-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+/* ── Tablet na horizontal e portáteis pequenos: painéis mais estreitos e barra superior compacta ── */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .ed { --ed-panel: 264px; --ed-inspector: 264px; }
+  .ed-hide-narrow { display: none !important; }
+  .ed-title { max-width: 180px; }
+}
 
 /* ── Ecrãs estreitos (tablet na vertical e telemóvel) ─────────────────────── */
 .ed-mobile-bar { display: none; }
@@ -369,6 +378,13 @@
   .ed-top-center .ed-seg button span { display: none; }
   .ed-hide-xs { display: none !important; }
 }
+/* desfazer/refazer flutuantes (só no telemóvel) */
+.ed-float-history {
+  display: none; position: fixed; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 25; gap: 2px; padding: 4px;
+  background: var(--ed-surface); border: 1px solid var(--ed-border); border-radius: 999px; box-shadow: var(--ed-shadow);
+}
+.ed-float-history .ed-icon-btn { width: 40px; height: 40px; }
+@media (max-width: 560px) { .ed-float-history { display: flex; } }
 @keyframes ed-sheet { from { transform: translateY(24px); opacity: 0; } }
 
 /* Edição em tempo real: quem mais está a editar e o que tem selecionado */

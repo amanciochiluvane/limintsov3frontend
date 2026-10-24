@@ -70,9 +70,10 @@ export function Topbar({ onBack, primaryAction, onVersions, extra }: TopbarProps
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           aria-label="Nome do convite"
         />
-        <span className={`ed-status ${status} ed-hide-narrow`} title={STATUS[status]}>
+        <span className={`ed-status ${status}`} title={STATUS[status]} role="status">
           {status === 'offline' ? <LuCloudOff size={14} /> : status === 'saved' ? <LuCloud size={14} /> : <span className="dot" />}
-          {STATUS[status]}
+          {/* em ecrãs estreitos fica só o ícone */}
+          <span className="ed-hide-narrow">{STATUS[status]}</span>
         </span>
         <Peers />
       </div>
@@ -102,6 +103,13 @@ export function Topbar({ onBack, primaryAction, onVersions, extra }: TopbarProps
         <button className="ed-btn accent" onClick={primaryAction.onClick} disabled={primaryAction.busy}>
           {primaryAction.icon}{primaryAction.busy ? 'Aguarde…' : primaryAction.label}
         </button>
+      </div>
+
+      {/* telemóvel: sem teclado nem espaço na barra, desfazer/refazer/histórico flutuam sobre a tela */}
+      <div className="ed-float-history" role="toolbar" aria-label="Desfazer e refazer">
+        <button className="ed-icon-btn" disabled={!canUndo} onClick={() => st().undo()} aria-label="Desfazer"><LuUndo2 size={18} /></button>
+        <button className="ed-icon-btn" disabled={!canRedo} onClick={() => st().redo()} aria-label="Refazer"><LuRedo2 size={18} /></button>
+        {onVersions && <button className="ed-icon-btn" onClick={onVersions} aria-label="Histórico de versões"><LuHistory size={17} /></button>}
       </div>
     </header>
   );

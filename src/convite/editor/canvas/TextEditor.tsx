@@ -103,7 +103,13 @@ function TextToolbar({ target, onChange }: { target: React.RefObject<HTMLElement
       const el = target.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      setPos({ top: Math.max(8, r.top - 48), left: Math.min(window.innerWidth - 340, Math.max(8, r.left)) });
+      // por cima do texto, sem ficar debaixo da barra superior nem sair do ecrã
+      const topbar = document.querySelector('.ed-top')?.getBoundingClientRect().bottom ?? 0;
+      const above = r.top - 48;
+      setPos({
+        top: above >= topbar + 8 ? above : Math.min(r.bottom + 8, window.innerHeight - 56),
+        left: Math.max(8, Math.min(window.innerWidth - (window.matchMedia('(pointer: coarse)').matches ? 372 : 300), r.left)),
+      });
     };
     update();
     window.addEventListener('scroll', update, true);
@@ -121,7 +127,7 @@ function TextToolbar({ target, onChange }: { target: React.RefObject<HTMLElement
   const keep = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault(); // não tira o foco do texto
 
   return createPortal(
-    <div className="ed ed-float" style={{ position: 'fixed', top: pos.top, left: pos.left, inset: 'auto', display: 'flex' }} onPointerDown={keep} onMouseDown={keep}>
+    <div className="ed ed-float" style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 110, display: 'flex' }} onPointerDown={keep} onMouseDown={keep}>
       <button className="ed-icon-btn" title="Negrito (Ctrl+B)" onClick={() => exec('bold')}><LuBold size={16} /></button>
       <button className="ed-icon-btn" title="Itálico (Ctrl+I)" onClick={() => exec('italic')}><LuItalic size={16} /></button>
       <button className="ed-icon-btn" title="Sublinhado (Ctrl+U)" onClick={() => exec('underline')}><LuUnderline size={16} /></button>

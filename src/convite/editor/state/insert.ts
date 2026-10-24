@@ -82,6 +82,8 @@ export function insertSubtree(
   }
 
   st.select([sub.rootId]);
+  // telemóvel/tablet: o painel "Adicionar" tapa a tela; fecha-se para se ver o elemento novo
+  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) st.setLeftTab(null);
   // deixa o React desenhar antes de levar a tela até ao elemento novo
   requestAnimationFrame(() => store.getState().revealNode(sub.rootId));
 }

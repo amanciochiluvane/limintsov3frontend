@@ -126,6 +126,9 @@ export function ContentTab({ node }: { node: Node }) {
 
 type Setter = (patch: Record<string, unknown>) => void;
 
+/** Ecrã tátil (telemóvel, tablet): as dicas falam em "tocar" em vez de "clicar". */
+const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
 const makeAccordion = (node: NodeOf<'container'>, set: Setter) =>
   set({ accordion: { titles: node.children.map((_, i) => `Item ${i + 1}`), open: 'none', icon: 'chevron' } satisfies Accordion });
 
@@ -199,7 +202,7 @@ function TextContent({ node, set }: { node: NodeOf<'text'>; set: Setter }) {
           <Select value={node.props.tag} onChange={(tag) => set({ tag: tag ?? 'p' })} options={[{ value: 'h1', label: 'Título principal' }, { value: 'h2', label: 'Título' }, { value: 'h3', label: 'Subtítulo' }, { value: 'p', label: 'Parágrafo' }, { value: 'div', label: 'Bloco' }]} />
         </Row>
         <button className="ed-btn block" onClick={() => store.getState().setEditingText(node.id)}>Editar texto</button>
-        <div className="ed-hint">Dica: faça duplo clique no texto para o editar diretamente na tela.</div>
+        <div className="ed-hint">Dica: {isTouch() ? 'toque duas vezes' : 'faça duplo clique'} no texto para o editar diretamente na tela.</div>
       </Group>
       <Group title="Dados dinâmicos" defaultOpen={false}>
         <div className="ed-hint" style={{ marginTop: 0 }}>Mudam para cada convidado. Ao editar o texto, use o botão {'{ }'} da barra.</div>

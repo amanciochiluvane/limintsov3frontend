@@ -81,8 +81,23 @@ export const useSendConvidadoInvite = () => {
 };
 
 export const useSendBulkConvidadoInvite = () => {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ ids, site_url }) => convidadosService.sendBulkConvidadoInvite(ids, site_url),
+    // os emails ficam na fila: o aviso de progresso começa logo a acompanhá-los
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['enviosEmail'] }),
+  });
+};
+
+/** Progresso dos convites por email (saem aos poucos: o Gmail não aceita muitos de uma vez). */
+export const useEnviosEmail = (eventoId) => {
+  return useQuery({
+    queryKey: ['enviosEmail', eventoId],
+    queryFn: () => convidadosService.getEnviosEmail(eventoId),
+    enabled: !!eventoId,
+    // a enviar: atualiza a cada 4 s; sem envios, só de vez em quando
+    refetchInterval: (query) => ((query.state.data ?? []).some((l) => !l.concluido) ? 4000 : 30000),
+    refetchIntervalInBackground: true,
   });
 };
 
@@ -153,6 +168,7 @@ export default {
   useUploadConvidados,
   useSendConvidadoInvite,
   useSendBulkConvidadoInvite,
+  useEnviosEmail,
   useSendConvidadoInvitePDF,
   useVerificarConvidado,
   useAtualizarRestricoesAlimentares,

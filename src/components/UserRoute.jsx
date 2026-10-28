@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { CircularProgress, Box } from '@mui/material';
 import { useCurrentUser } from '../hooks/useEventos';
+import EnviosEmailAviso from './EnviosEmailAviso/EnviosEmailAviso';
 
 const UserRoute = ({ children }) => {
   const {
@@ -32,7 +33,13 @@ const UserRoute = ({ children }) => {
 
   
 
-  return children;
+  return (
+    <>
+      {children}
+      {/* convites por email a sair aos poucos: progresso em qualquer página */}
+      <EnviosEmailAviso eventoId={user?.user?.evento_id} />
+    </>
+  );
 };
 
 export default UserRoute;

@@ -46,6 +46,12 @@ export const sendConvidadoInvite = async (id, site_url) => {
   return response.data;
 };
 
+/** Envios de email do evento (últimas 24 h) com o progresso de cada lote. */
+export const getEnviosEmail = async (eventoId) => {
+  const response = await api.get(`/api/convidados/${eventoId}/envios-email`);
+  return response.data;
+};
+
 export const sendBulkConvidadoInvite = async (ids, site_url) => {
   const response = await api.post('/api/convidados/bulk/enviar-convite', { ids, site_url });
   return response.data;

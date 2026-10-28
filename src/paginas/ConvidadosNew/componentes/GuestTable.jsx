@@ -588,16 +588,32 @@ const handleDownloadSelectedPDFs = async () => {
   setIsSendAllConfirmOpen(true);
 };
 
+// Mensagem depois de enviar: o WhatsApp sai logo; os emails ficam na fila e saem aos poucos
+const avisarEnvio = (res, totalConvidados) => {
+  const emails = res?.filaEmail?.total ?? 0;
+  if (!emails) {
+    toast.success(
+      language === "pt"
+        ? `Convites enviados com sucesso para ${totalConvidados} convidados!`
+        : `Invites sent successfully to ${totalConvidados} guests!`
+    );
+    return;
+  }
+  const whats = res?.whatsapp ?? 0;
+  toast.success(
+    language === "pt"
+      ? `${whats ? `${whats} convites enviados por WhatsApp. ` : ""}${emails} convites por email vão sair aos poucos (o Gmail não aceita muitos de uma vez). Acompanhe no aviso em baixo, à esquerda.`
+      : `${whats ? `${whats} invites sent via WhatsApp. ` : ""}${emails} email invites will go out gradually (Gmail doesn't accept many at once). Follow the progress at the bottom left.`,
+    { duration: 7000 }
+  );
+};
+
 const handleConfirmSendAll = async () => {
   const ids = filteredGuests.map((g) => g.id);
 
   try {
-    await sendBulkInvite.mutateAsync({ ids, site_url: siteUrl });
-    toast.success(
-      language === "pt"
-        ? `Convites enviados com sucesso para ${ids.length} convidados!`
-        : `Invites sent successfully to ${ids.length} guests!`
-    );
+    const res = await sendBulkInvite.mutateAsync({ ids, site_url: siteUrl });
+    avisarEnvio(res, ids.length);
     setIsSendAllConfirmOpen(false);
   } catch {
     toast.error(language === "pt" ? "Erro ao enviar convites." : "Error sending invites.");
@@ -635,12 +651,8 @@ const handleConfirmSendAll = async () => {
   const handleBulkWhatsApp = async () => {
     const ids = [...selectedIds];
     try {
-      await sendBulkInvite.mutateAsync({ ids, site_url: siteUrl });
-      toast.success(
-        language === "pt"
-          ? `Convites enviados para ${ids.length} convidados!`
-          : `Invites sent to ${ids.length} guests!`
-      );
+      const res = await sendBulkInvite.mutateAsync({ ids, site_url: siteUrl });
+      avisarEnvio(res, ids.length);
       clearSelection();
     } catch {
       toast.error(language === "pt" ? "Erro ao enviar convites." : "Error sending invites.");

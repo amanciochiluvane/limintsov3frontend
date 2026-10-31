@@ -38,15 +38,21 @@ async function openHarness(page: Page) {
 }
 
 async function render(page: Page, doc: unknown): Promise<Buffer> {
-  await page.evaluate(([d, c]) => (window as unknown as { __renderInvite: (d: unknown, c: unknown) => void }).__renderInvite(d, c), [doc, SAMPLE_CONTEXT] as const);
+  // a miniatura mostra o convite, não a abertura (envelope)
+  await page.evaluate(([d, c]) => (window as unknown as { __renderInvite: (d: unknown, c: unknown, m: string, o: unknown) => void }).__renderInvite(d, c, 'preview', { noOpening: true }), [doc, SAMPLE_CONTEXT] as const);
   // espera pelas fontes e pelas imagens do primeiro ecrã (no máximo 10 s: um ficheiro que nunca
   // responde não pode bloquear o resto), e um pouco pelas animações de entrada
   await page.evaluate(async () => {
     const limit = new Promise((r) => setTimeout(r, 10000));
     const imgs = [...document.images].filter((i) => i.getBoundingClientRect().top < window.innerHeight);
+    // imagens de fundo (CSS) do primeiro ecrã: capas com fotografia
+    const fundos = [...document.querySelectorAll<HTMLElement>('.inv-root *')]
+      .filter((el) => el.getBoundingClientRect().top < window.innerHeight)
+      .flatMap((el) => [...getComputedStyle(el).backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)].map((m) => m[1]));
     await Promise.race([limit, Promise.all([
       document.fonts.ready,
       ...imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))),
+      ...[...new Set(fundos)].map((src) => new Promise((r) => { const i = new Image(); i.onload = r; i.onerror = r; i.src = src; })),
     ])]);
   });
   await page.waitForTimeout(2500);

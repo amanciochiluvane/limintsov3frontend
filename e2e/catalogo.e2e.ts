@@ -22,19 +22,19 @@ const test = base.extend<{ estadoTemplates: void; estadoEditor: number }>({
   },
 });
 
-test('admin: procura, ativa, pré-visualiza e ativa em lote', async ({ estadoTemplates, comoAdmin, comoCliente }) => {
+test('admin: procura, ativa, pré-visualiza e desativa em lote', async ({ estadoTemplates, comoAdmin, comoCliente }) => {
   void estadoTemplates;
   const page = await comoAdmin({ caminho: '/admin/catalogo-convites' });
   const cartoes = page.locator('.cat-card');
   await expect(cartoes.first()).toBeVisible({ timeout: 30_000 });
-  expect(await cartoes.count()).toBeGreaterThan(300);
+  expect(await cartoes.count()).toBeGreaterThanOrEqual(45); // 5 modelos por pacote
 
   await page.click('.ed-seg button:has-text("Ativos")');
   const ativos = await cartoes.count();
   await page.click('.ed-seg button:has-text("Todos")');
 
   // procura e interruptor do cartão
-  await page.fill('.cat-search input', 'Modelo 219');
+  await page.fill('.cat-search input', 'Pérola');
   await expect(cartoes.first()).toBeVisible();
   const cartao = cartoes.first();
   const estavaAtivo = (await cartao.locator('.cat-status').textContent()) === 'Ativo';
@@ -47,18 +47,18 @@ test('admin: procura, ativa, pré-visualiza e ativa em lote', async ({ estadoTem
   await expect(page.frameLocator('.cat-preview iframe').locator('.inv-root').first()).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press('Escape');
 
-  // seleção em lote
+  // seleção em lote: desativa dois
   await page.fill('.cat-search input', '');
-  await page.click('.ed-seg button:has-text("Em revisão")');
+  await page.click('.ed-seg button:has-text("Ativos")');
   for (const i of [0, 1]) {
     await cartoes.nth(i).hover();
     await page.locator('.cat-card .cat-check input').nth(i).check();
   }
   await expect(page.locator('.cat-bulk strong')).toHaveText(/^2/);
-  await page.click('.cat-bulk button:has-text("Ativar")');
+  await page.click('.cat-bulk button:has-text("Desativar")');
   await page.waitForTimeout(800);
   await page.click('.ed-seg button:has-text("Ativos")');
-  const ativosDepois = ativos + 2 + (estavaAtivo ? -1 : 1);
+  const ativosDepois = ativos - 2 + (estavaAtivo ? -1 : 1);
   await expect(cartoes).toHaveCount(ativosDepois);
 
   // o cliente vê só os ativos e abre a página de um modelo
@@ -67,6 +67,15 @@ test('admin: procura, ativa, pré-visualiza e ativa em lote', async ({ estadoTem
   expect(daApi).toHaveLength(ativosDepois);
   await cliente.goto(`/modelos/${daApi[0].id}/ver`);
   await expect(cliente.locator('.inv-root').first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('a escolher o modelo, o cliente só vê os do pacote do seu evento', async ({ conviteCliente }) => {
+  const daApi: { nome: string; tags: string[] }[] = await api(conviteCliente.token, 'GET', `/convites/templates?evento=${conviteCliente.eventoId}`);
+  expect(daApi.length).toBeGreaterThan(0);
+  const pacotes = new Set(daApi.map((t) => t.tags.find((x) => x.startsWith('pacote:'))));
+  expect(pacotes.size, 'todos do mesmo pacote').toBe(1);
+  const todos: unknown[] = await api(await tokenAdmin(), 'GET', `/convites/templates?evento=${conviteCliente.eventoId}`);
+  expect(todos.length, 'a equipa vê o catálogo inteiro').toBeGreaterThan(daApi.length);
 });
 
 test('admin: catálogo sem deslocamento horizontal no telemóvel', async ({ comoAdmin }) => {

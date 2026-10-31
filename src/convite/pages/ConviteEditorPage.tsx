@@ -53,7 +53,7 @@ export function ConviteEditorPage({ eventoId, onBack }: { eventoId: number | str
   if (state.kind === 'error') return <FullMessage text={state.message} action={{ label: 'Voltar', onClick: onBack }} />;
   if (state.kind === 'pick') {
     const title = state.evento.protagonistas.join(' & ') || 'Convite';
-    return <TemplatePicker busy={creating} onBack={onBack} onBlank={() => create({ documento: createBlankDocument(title) })} onPick={(t) => create({ template_id: t.id })} />;
+    return <TemplatePicker eventoId={eventoId} busy={creating} onBack={onBack} onBlank={() => create({ documento: createBlankDocument(title) })} onPick={(t) => create({ template_id: t.id })} />;
   }
   return <LoadedEditor convite={state.convite} evento={state.evento} eu={state.eu} onBack={onBack} />;
 }

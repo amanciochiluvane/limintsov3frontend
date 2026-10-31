@@ -102,7 +102,8 @@ export const conviteApi = {
   versao: (id: number, versaoId: number) => api.get<Versao & { documento: InviteDoc }>(`/${id}/versoes/${versaoId}`).then((r) => r.data),
   criarVersao: (id: number, nome: string) => api.post<Versao>(`/${id}/versoes`, { nome }).then((r) => r.data),
 
-  templates: (params: { categoria?: string; q?: string } = {}) => api.get<TemplateResumo[]>('/templates', { params }).then((r) => r.data),
+  /** Com `evento`: só os modelos do pacote desse evento. */
+  templates: (params: { categoria?: string; q?: string; evento?: number | string } = {}) => api.get<TemplateResumo[]>('/templates', { params }).then((r) => r.data),
   template: (id: number) => api.get<TemplateResumo & { documento: InviteDoc }>(`/templates/${id}`).then((r) => r.data),
   guardarTemplate: (body: { id?: number; nome: string; categoria?: string; tags?: string[]; documento: InviteDoc; thumbnail_url?: string }) =>
     api.post<{ id: number; slug: string; nome: string }>('/templates', body).then((r) => r.data),

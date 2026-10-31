@@ -64,9 +64,17 @@ export async function captureThumbnail(doc: InviteDoc, ctx: InviteContext): Prom
     // fontes e imagens do primeiro ecrã (no máximo 8 s)
     await wait(100);
     const imgs = [...host.querySelectorAll('img')].filter((i) => i.getBoundingClientRect().top < H);
+    // imagens de fundo (CSS) do primeiro ecrã: capas com fotografia
+    const fundos = [...host.querySelectorAll<HTMLElement>('*')]
+      .filter((el) => el.getBoundingClientRect().top < H)
+      .flatMap((el) => [...getComputedStyle(el).backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)].map((m) => m[1]));
     await Promise.race([
       wait(8000),
-      Promise.all([document.fonts.ready, ...imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; })))]),
+      Promise.all([
+        document.fonts.ready,
+        ...imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))),
+        ...[...new Set(fundos)].map((src) => new Promise((r) => { const i = new Image(); i.onload = r; i.onerror = r; i.src = src; })),
+      ]),
     ]);
     await wait(300);
     const blob = await toBlob(host, {

@@ -6,7 +6,9 @@ import { TemplatePreviewModal } from './TemplatePreviewModal';
 import '../editor/editor.css';
 import './catalog.css';
 
-export function TemplatePicker({ onPick, onBlank, onBack, busy }: {
+export function TemplatePicker({ eventoId, onPick, onBlank, onBack, busy }: {
+  /** Evento do convite: a lista mostra só os modelos do seu pacote. */
+  eventoId?: number | string;
   onPick: (t: TemplateResumo) => void;
   onBlank: () => void;
   onBack: () => void;
@@ -18,7 +20,7 @@ export function TemplatePicker({ onPick, onBlank, onBack, busy }: {
   const [cat, setCat] = useState<string | null>(null);
   const [preview, setPreview] = useState<TemplateResumo | null>(null);
 
-  useEffect(() => { conviteApi.templates().then(setTemplates).catch((e) => { setError(apiError(e)); setTemplates([]); }); }, []);
+  useEffect(() => { conviteApi.templates({ evento: eventoId }).then(setTemplates).catch((e) => { setError(apiError(e)); setTemplates([]); }); }, [eventoId]);
 
   const categories = useMemo(() => [...new Set((templates ?? []).map((t) => t.categoria).filter(Boolean))] as string[], [templates]);
   const list = (templates ?? []).filter((t) =>

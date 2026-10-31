@@ -21,7 +21,8 @@
 :where(.inv-root) img { display: block; max-width: 100%; }
 
 /* Secção: ocupa a largura toda; o interior centra e limita o conteúdo */
-.inv-section { position: relative; width: 100%; display: flex; flex-direction: column; }
+/* isolation: os elementos "atrás do conteúdo" (z-index negativo) ficam por cima do fundo da secção */
+.inv-section { position: relative; isolation: isolate; width: 100%; display: flex; flex-direction: column; }
 .inv-sec-inner { position: relative; width: 100%; margin: 0 auto; display: flex; flex-direction: column; flex: 1; }
 .inv-container { position: relative; display: flex; min-width: 0; }
 
@@ -165,15 +166,17 @@
 .inv-lottie { display: block; }
 
 /* Animações de entrada (ativadas quando o nó entra no ecrã) */
-.inv-anim { opacity: 0; transition-property: opacity, transform; transition-timing-function: cubic-bezier(.2,.7,.2,1); }
-.inv-anim.inv-in { opacity: 1; transform: none !important; }
-.inv-anim-fade-up { transform: translateY(32px); }
-.inv-anim-fade-down { transform: translateY(-32px); }
-.inv-anim-fade-left { transform: translateX(32px); }
-.inv-anim-fade-right { transform: translateX(-32px); }
-.inv-anim-zoom { transform: scale(.85); }
-.inv-anim-flip { transform: perspective(600px) rotateX(35deg); }
-.inv-anim-slide-up { transform: translateY(80px); }
+/* translate/scale/rotate (e não transform): a posição dos elementos livres usa transform
+   (centrar, rodar, espelhar) e não pode ser apagada quando a animação termina */
+.inv-anim { opacity: 0; transition-property: opacity, translate, scale, rotate; transition-timing-function: cubic-bezier(.2,.7,.2,1); }
+.inv-anim.inv-in { opacity: 1; translate: none; scale: none; rotate: none; }
+.inv-anim-fade-up { translate: 0 32px; }
+.inv-anim-fade-down { translate: 0 -32px; }
+.inv-anim-fade-left { translate: 32px 0; }
+.inv-anim-fade-right { translate: -32px 0; }
+.inv-anim-zoom { scale: .85; }
+.inv-anim-flip { rotate: x 35deg; }
+.inv-anim-slide-up { translate: 0 80px; }
 
 /* Movimento contínuo: aplicado a um invólucro para não colidir com a rotação do frame */
 @keyframes inv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
@@ -187,7 +190,7 @@
 .inv-loop-spin { animation: inv-spin 18s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .inv-anim { opacity: 1; transform: none !important; transition: none; }
+  .inv-anim { opacity: 1; translate: none; scale: none; rotate: none; transition: none; }
   .inv-loop { animation: none !important; }
 }
 

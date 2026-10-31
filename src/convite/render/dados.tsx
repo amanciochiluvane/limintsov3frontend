@@ -11,6 +11,7 @@ const TEXTOS = {
   pt: {
     semPrograma: 'Programa do evento: os momentos aparecem aqui quando forem preenchidos no painel (Evento › Programa).',
     semPresentes: 'Presentes: as contas, carteiras e a lista aparecem aqui quando forem preenchidas no painel.',
+    semDeclaracoes: 'Declarações: aparecem aqui as que os protagonistas escreverem no painel (Protagonistas › Declaração).',
     verMapa: 'Ver no mapa', copiar: 'Copiar', copiado: 'Copiado',
     transferencia: 'Transferência bancária', carteira: 'Carteira móvel', lista: 'Lista de presentes',
     banco: 'Banco', titular: 'Titular', nib: 'NIB', conta: 'Conta', numero: 'Número', loja: 'Loja', contacto: 'Contacto', onde: 'Onde',
@@ -18,6 +19,7 @@ const TEXTOS = {
   en: {
     semPrograma: 'Event schedule: moments appear here once they are filled in on the dashboard.',
     semPresentes: 'Gifts: bank accounts, mobile wallets and the gift list appear here once filled in on the dashboard.',
+    semDeclaracoes: 'Statements: the ones written on the dashboard (Hosts › Statement) appear here.',
     verMapa: 'View on map', copiar: 'Copy', copiado: 'Copied',
     transferencia: 'Bank transfer', carteira: 'Mobile wallet', lista: 'Gift list',
     banco: 'Bank', titular: 'Account holder', nib: 'NIB', conta: 'Account', numero: 'Number', loja: 'Store', contacto: 'Contact', onde: 'Where',
@@ -148,6 +150,32 @@ export function Presentes({ node, ctx, mode }: { node: NodeOf<'gifts'>; ctx: Inv
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Papel do protagonista para a etiqueta do cartão ("Noiva" → "A noiva"). */
+function papel(p: string | null) {
+  const v = (p ?? '').trim().toLowerCase();
+  if (!v) return null;
+  return `${/a$/.test(v) ? 'A' : 'O'} ${v}`;
+}
+
+export function Declaracoes({ node, ctx, mode }: { node: NodeOf<'statements'>; ctx: InviteContext; mode: RenderMode }) {
+  const t = textos(ctx);
+  const lista = ctx.evento?.declaracoes ?? [];
+  const { variant, showNames, accentColor, hideSectionWhenEmpty } = node.props;
+  if (lista.length === 0) return <Vazio mode={mode} texto={t.semDeclaracoes} esconderSeccao={hideSectionWhenEmpty} />;
+  return (
+    <div className={`inv-declaracoes inv-declaracoes-${variant}${lista.length > 1 ? ' inv-declaracoes-varias' : ''}`} style={destaque(accentColor)}>
+      {lista.map((d, k) => (
+        <figure className="inv-declaracao" key={k}>
+          {variant === 'cards' && papel(d.papel) && <div className="inv-declaracao-papel">{papel(d.papel)}</div>}
+          <span className="inv-declaracao-aspas" aria-hidden>“</span>
+          <blockquote className="inv-declaracao-texto">{d.texto}</blockquote>
+          {showNames && d.nome && <figcaption className="inv-declaracao-nome">{d.nome}</figcaption>}
+        </figure>
+      ))}
     </div>
   );
 }

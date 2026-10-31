@@ -286,23 +286,31 @@ export class Construtor {
     ]);
   }
 
+  /** Declarações dos protagonistas: vêm do painel (bloco "Declarações"); a foto fica ao lado. */
   declaracao(): Arvore {
     const S = this.S;
     const fundo = this.proximoFundo();
-    const tinta = this.tinta(fundo);
+    const claro = this.escura(fundo);
     const retrato = S.fotos.retrato
       ? foto(this.img(S.fotos.retrato, 1000), { width: 300, aspectRatio: '4 / 5', radius: Math.min(S.raio, 200) }, { mask: S.raio >= 999 ? 'arch' : 'none', mobile: { width: 240 }, anim: anim('fade-right', 0, 1100) })
       : null;
-    const texto = caixa({ gap: 18, width: retrato ? '52%' : '100%', align: retrato ? 'start' : 'center' }, [
-      t('“', { fontFamily: '$heading', fontSize: 90, lineHeight: 0.6, color: '$accent', textAlign: retrato ? 'left' : 'center' }, { mobile: { textAlign: 'center' } }),
-      t(this.x.declaracao, { fontFamily: SO_MAIUSCULAS.has(S.tema.fonts.heading) ? '$body' : '$heading', fontSize: SO_MAIUSCULAS.has(S.tema.fonts.heading) ? 19 : 23, fontStyle: 'italic', lineHeight: 1.65, color: tinta, textAlign: retrato ? 'left' : 'center', maxWidth: 620 }, { mobile: { fontSize: 18.5, textAlign: 'center' }, anim: anim('fade-up', 150) }),
-      t(this.x.assinatura, { fontFamily: '$script', fontSize: 36, color: this.escura(fundo) ? BRANCO : '$primary', textAlign: retrato ? 'left' : 'center' }, { mobile: { textAlign: 'center' }, anim: anim('fade-up', 300) }),
-    ], { mobile: { width: '100%', align: 'center' } });
+    const declaracoes = h('statements', {
+      props: { variant: S.programa === 'cartoes' ? 'cards' : 'quote', showNames: true, hideSectionWhenEmpty: true, ...(claro ? { accentColor: BRANCO } : {}) },
+      style: {
+        desktop: {
+          width: retrato ? '56%' : '100%', maxWidth: 760, color: this.tinta(fundo),
+          // fontes só de maiúsculas não servem para parágrafos: a declaração usa a fonte de texto
+          fontFamily: SO_MAIUSCULAS.has(S.tema.fonts.heading) ? '$body' : '$heading',
+        },
+        mobile: { width: '100%' },
+      },
+      animation: anim('fade-up', 150),
+    });
     return this.seccao('Declaração', [
       this.titulo(null, this.x.declaracaoTitulo, fundo),
       retrato
-        ? caixa({ direction: 'row', gap: 56, justify: 'center', align: 'center', maxWidth: 980 }, [retrato, texto], { mobile: { direction: 'column', gap: 28 } })
-        : texto,
+        ? caixa({ direction: 'row', gap: 56, justify: 'center', align: 'center', maxWidth: 1000 }, [retrato, declaracoes], { mobile: { direction: 'column', gap: 28 } })
+        : declaracoes,
     ]);
   }
 

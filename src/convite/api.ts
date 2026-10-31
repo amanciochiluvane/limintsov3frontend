@@ -1,7 +1,7 @@
 // Cliente da API do editor de convites (/api/convites).
 import axios from 'axios';
 import type { InviteDoc, Node, Theme } from './documento/schema';
-import type { CarteiraMovel, ContaBancaria, PresenteItem, ProgramaItem } from './documento/variables';
+import type { CarteiraMovel, ContaBancaria, Declaracao, PresenteItem, ProgramaItem } from './documento/variables';
 
 const api = axios.create({
   baseURL: `${import.meta.env.VITE_APP_BACKEND_URL}/api/convites`,
@@ -29,6 +29,7 @@ export interface EventoContexto {
   contas?: ContaBancaria[];
   carteiras?: CarteiraMovel[];
   presentes?: PresenteItem[];
+  declaracoes?: Declaracao[];
 }
 
 export interface ConviteDTO {

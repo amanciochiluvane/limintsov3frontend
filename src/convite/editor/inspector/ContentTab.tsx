@@ -107,6 +107,7 @@ export function ContentTab({ node }: { node: Node }) {
       );
     case 'program': return <ProgramContent node={node} set={set} />;
     case 'gifts': return <GiftsContent node={node} set={set} />;
+    case 'statements': return <StatementsContent node={node} set={set} />;
     case 'container':
       return (
         <>
@@ -319,7 +320,7 @@ export function useSelectedNode(): Node | undefined {
 /** Quantos itens o evento tem no painel (para dizer ao cliente o que vai aparecer). */
 function useDadosDoPainel() {
   const ev = useEditor((s) => s.context.evento);
-  return { programa: ev?.programa?.length ?? 0, contas: ev?.contas?.length ?? 0, carteiras: ev?.carteiras?.length ?? 0, presentes: ev?.presentes?.length ?? 0 };
+  return { declaracoes: ev?.declaracoes?.length ?? 0, programa: ev?.programa?.length ?? 0, contas: ev?.contas?.length ?? 0, carteiras: ev?.carteiras?.length ?? 0, presentes: ev?.presentes?.length ?? 0 };
 }
 
 function ProgramContent({ node, set }: { node: NodeOf<'program'>; set: (p: Record<string, unknown>) => void }) {
@@ -354,6 +355,23 @@ function GiftsContent({ node, set }: { node: NodeOf<'gifts'>; set: (p: Record<st
       <Row label="Contas bancárias"><Toggle value={p.show.contas} onChange={(v) => mostrar('contas', v)} /></Row>
       <Row label="Carteiras móveis"><Toggle value={p.show.carteiras} onChange={(v) => mostrar('carteiras', v)} /></Row>
       <Row label="Lista de presentes"><Toggle value={p.show.presentes} onChange={(v) => mostrar('presentes', v)} /></Row>
+      <Row label="Destaque"><ColorField value={p.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
+      <Row label="Esconder sem dados"><Toggle value={p.hideSectionWhenEmpty} onChange={(hideSectionWhenEmpty) => set({ hideSectionWhenEmpty })} /></Row>
+    </Group>
+  );
+}
+
+function StatementsContent({ node, set }: { node: NodeOf<'statements'>; set: (p: Record<string, unknown>) => void }) {
+  const p = node.props;
+  const dados = useDadosDoPainel();
+  return (
+    <Group title="Declarações">
+      <div className="ed-hint" style={{ marginTop: 0 }}>
+        Vêm do painel do evento: a declaração de cada protagonista (noivos, aniversariante...).
+        {dados.declaracoes ? ` Agora: ${dados.declaracoes} declaração(ões).` : ' Ainda não há declarações no painel.'}
+      </div>
+      <Row label="Estilo"><Segmented value={p.variant} onChange={(variant) => set({ variant })} options={[{ value: 'quote', label: 'Citação' }, { value: 'cards', label: 'Cartões' }]} /></Row>
+      <Row label="Mostrar nomes"><Toggle value={p.showNames} onChange={(showNames) => set({ showNames })} /></Row>
       <Row label="Destaque"><ColorField value={p.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
       <Row label="Esconder sem dados"><Toggle value={p.hideSectionWhenEmpty} onChange={(hideSectionWhenEmpty) => set({ hideSectionWhenEmpty })} /></Row>
     </Group>

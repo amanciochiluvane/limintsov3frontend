@@ -6,6 +6,7 @@
 export interface ProgramaItem { momento: string; data: string | null; hora: string | null; local: string | null; coordenadas: [number, number] | null }
 export interface ContaBancaria { banco: string | null; titular: string | null; nib: string | null; conta: string | null }
 export interface CarteiraMovel { numero: string; titular: string | null; operadora: string | null }
+export interface Declaracao { nome: string | null; papel: string | null; texto: string }
 export interface PresenteItem { artigo: string | null; loja: string | null; contacto: string | null; localizacao: string | null }
 
 export interface InviteContext {
@@ -25,6 +26,7 @@ export interface InviteContext {
     contas?: ContaBancaria[];
     carteiras?: CarteiraMovel[];
     presentes?: PresenteItem[];
+    declaracoes?: Declaracao[];
   } | null;
   locale?: 'pt' | 'en';
 }

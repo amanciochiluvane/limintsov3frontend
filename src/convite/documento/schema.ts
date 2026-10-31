@@ -378,6 +378,18 @@ export const GiftsNode = z.object({
   }),
 });
 
+/** Declarações dos protagonistas (noivos, aniversariante...), escritas no painel. */
+export const StatementsNode = z.object({
+  ...base,
+  type: z.literal('statements'),
+  props: z.object({
+    variant: z.enum(['quote', 'cards']),
+    showNames: z.boolean().default(true),
+    accentColor: Color.optional(),
+    hideSectionWhenEmpty: z.boolean().default(true),
+  }),
+});
+
 export const GuestbookNode = z.object({
   ...base,
   type: z.literal('guestbook'),
@@ -409,6 +421,7 @@ export const Node = z.discriminatedUnion('type', [
   GuestbookNode,
   ProgramNode,
   GiftsNode,
+  StatementsNode,
 ]);
 export type Node = z.infer<typeof Node>;
 export type NodeType = Node['type'];

@@ -45,6 +45,7 @@ const DEFAULT_PROPS: { [T in NodeType]: NodeOf<T>['props'] } = {
   guestbook: { title: 'Deixe a sua felicitação', buttonLabel: 'Enviar felicitação', showMessages: true },
   program: { variant: 'timeline', showLocal: true, showMap: true, hideSectionWhenEmpty: true },
   gifts: { show: { contas: true, carteiras: true, presentes: true }, hideSectionWhenEmpty: true },
+  statements: { variant: 'quote', showNames: true, hideSectionWhenEmpty: true },
 };
 
 const DEFAULT_STYLE: { [T in NodeType]?: NodeOf<T>['style']['desktop'] } = {
@@ -76,6 +77,7 @@ const DEFAULT_STYLE: { [T in NodeType]?: NodeOf<T>['style']['desktop'] } = {
   guestbook: { width: '100%', maxWidth: 560 },
   program: { width: '100%', maxWidth: 720, color: '$text' },
   gifts: { width: '100%', maxWidth: 980, color: '$text' },
+  statements: { width: '100%', maxWidth: 760, color: '$text', fontFamily: '$heading' },
 };
 
 export function defaultFrame(partial: Partial<Frame> = {}): Frame {

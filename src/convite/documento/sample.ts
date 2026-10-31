@@ -1,7 +1,7 @@
 // Dados de exemplo para mostrar templates do catálogo (editor de templates, pré-visualização
 // e miniaturas): um evento fictício para as variáveis e os blocos do painel (programa,
 // presentes) aparecerem com valores realistas, adequados ao tipo de evento do template.
-import type { InviteContext, ProgramaItem } from './variables';
+import type { Declaracao, InviteContext, ProgramaItem } from './variables';
 
 const inDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 const DIA = inDays(90);
@@ -54,6 +54,27 @@ const PROGRAMAS: Record<string, ProgramaItem[]> = {
 
 const PROTAGONISTAS: Record<string, string[]> = { Casamento: ['Maria', 'João'], Noivado: ['Maria', 'João'] };
 
+const DECLARACOES: Record<string, Declaracao[]> = {
+  Casamento: [
+    { nome: 'Maria', papel: 'Noiva', texto: 'Encontrei em ti a calma dos dias bons e a coragem para os outros. Quero passar o resto da vida a rir das tuas piadas e a construir contigo a nossa casa.' },
+    { nome: 'João', papel: 'Noivo', texto: 'Desde a primeira conversa soube que contigo tudo fazia sentido. Obrigado por me escolheres todos os dias. Mal posso esperar para dizer “sim” diante de quem mais amamos.' },
+  ],
+  Noivado: [
+    { nome: 'Maria', papel: 'Noiva', texto: 'Disse “sim” sem pensar duas vezes, porque já tinha a certeza há muito tempo. Que bom celebrar esta promessa convosco.' },
+    { nome: 'João', papel: 'Noivo', texto: 'Foram precisos alguns jantares e muita coragem para fazer a pergunta. Obrigado por estarem connosco neste começo.' },
+  ],
+  Aniversário: [
+    { nome: 'Maria', papel: 'Aniversariante', texto: 'Cada ano trouxe pessoas incríveis à minha vida — e muitas delas estão a ler este convite. Quero celebrar esta nova década convosco, com o coração cheio de gratidão.' },
+  ],
+  Batizado: [
+    { nome: 'Os pais', papel: 'Pais', texto: 'Desde que chegaste, a nossa casa ficou mais cheia de luz. Hoje apresentamos-te a Deus e à nossa comunidade, com a certeza de que vais crescer rodeado de amor.' },
+  ],
+  Graduação: [
+    { nome: 'Maria', papel: 'Graduada', texto: 'Este diploma tem o nome de muitas pessoas: da família que acreditou, dos amigos das noites longas e dos professores que me desafiaram. Obrigada — esta vitória também é vossa.' },
+  ],
+  Corporativo: [],
+};
+
 /** Evento fictício para um template da categoria dada (por omissão, um casamento). */
 export function sampleContext(categoria?: string | null): InviteContext {
   const cat = categoria && PROGRAMAS[categoria] ? categoria : 'Casamento';
@@ -73,6 +94,7 @@ export function sampleContext(categoria?: string | null): InviteContext {
         { numero: '84 123 4567', titular: nomes[0], operadora: 'M-Pesa' },
         { numero: '86 123 4567', titular: nomes[nomes.length - 1], operadora: 'e-Mola' },
       ],
+      declaracoes: DECLARACOES[cat],
       presentes: [
         { artigo: 'Conjunto de panelas', loja: 'Casa & Ideias', contacto: '84 000 1111', localizacao: 'Av. Julius Nyerere, Maputo' },
         { artigo: 'Máquina de café', loja: 'Lar Bonito', contacto: null, localizacao: 'Online' },

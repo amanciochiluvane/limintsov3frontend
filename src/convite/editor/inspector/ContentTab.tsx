@@ -105,6 +105,8 @@ export function ContentTab({ node }: { node: Node }) {
           <div className="ed-hint">As mensagens dos convidados ficam guardadas no evento e aparecem no painel.</div>
         </Group>
       );
+    case 'program': return <ProgramContent node={node} set={set} />;
+    case 'gifts': return <GiftsContent node={node} set={set} />;
     case 'container':
       return (
         <>
@@ -312,4 +314,48 @@ function GalleryContent({ node, set }: { node: NodeOf<'gallery'>; set: Setter })
 
 export function useSelectedNode(): Node | undefined {
   return useEditor((s) => (s.selection.length === 1 ? s.doc.nodes[s.selection[0]] : undefined));
+}
+
+/** Quantos itens o evento tem no painel (para dizer ao cliente o que vai aparecer). */
+function useDadosDoPainel() {
+  const ev = useEditor((s) => s.context.evento);
+  return { programa: ev?.programa?.length ?? 0, contas: ev?.contas?.length ?? 0, carteiras: ev?.carteiras?.length ?? 0, presentes: ev?.presentes?.length ?? 0 };
+}
+
+function ProgramContent({ node, set }: { node: NodeOf<'program'>; set: (p: Record<string, unknown>) => void }) {
+  const p = node.props;
+  const dados = useDadosDoPainel();
+  return (
+    <Group title="Programa">
+      <div className="ed-hint" style={{ marginTop: 0 }}>
+        Os momentos vêm do painel do evento (Programa): o convite atualiza-se sozinho quando os muda.
+        {dados.programa ? ` Agora: ${dados.programa} momento(s).` : ' Ainda não há momentos no painel.'}
+      </div>
+      <Row label="Estilo"><Segmented value={p.variant} onChange={(variant) => set({ variant })} options={[{ value: 'timeline', label: 'Linha' }, { value: 'cards', label: 'Cartões' }]} /></Row>
+      <Row label="Mostrar local"><Toggle value={p.showLocal} onChange={(showLocal) => set({ showLocal })} /></Row>
+      <Row label="Botão do mapa"><Toggle value={p.showMap} onChange={(showMap) => set({ showMap })} /></Row>
+      <Row label="Destaque"><ColorField value={p.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
+      <Row label="Esconder sem dados"><Toggle value={p.hideSectionWhenEmpty} onChange={(hideSectionWhenEmpty) => set({ hideSectionWhenEmpty })} /></Row>
+      <div className="ed-hint">Sem momentos no painel, a secção deste bloco não aparece ao convidado.</div>
+    </Group>
+  );
+}
+
+function GiftsContent({ node, set }: { node: NodeOf<'gifts'>; set: (p: Record<string, unknown>) => void }) {
+  const p = node.props;
+  const dados = useDadosDoPainel();
+  const mostrar = (k: keyof typeof p.show, v: boolean) => set({ show: { ...p.show, [k]: v } });
+  return (
+    <Group title="Presentes">
+      <div className="ed-hint" style={{ marginTop: 0 }}>
+        Vêm do painel do evento: contas bancárias ({dados.contas}), carteiras móveis ({dados.carteiras}) e lista de presentes ({dados.presentes}).
+        Os convidados podem copiar o NIB e os números.
+      </div>
+      <Row label="Contas bancárias"><Toggle value={p.show.contas} onChange={(v) => mostrar('contas', v)} /></Row>
+      <Row label="Carteiras móveis"><Toggle value={p.show.carteiras} onChange={(v) => mostrar('carteiras', v)} /></Row>
+      <Row label="Lista de presentes"><Toggle value={p.show.presentes} onChange={(v) => mostrar('presentes', v)} /></Row>
+      <Row label="Destaque"><ColorField value={p.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
+      <Row label="Esconder sem dados"><Toggle value={p.hideSectionWhenEmpty} onChange={(hideSectionWhenEmpty) => set({ hideSectionWhenEmpty })} /></Row>
+    </Group>
+  );
 }

@@ -4,20 +4,21 @@
 import { useEffect, useState } from 'react';
 import { apiError, conviteApi } from '../api';
 import { migrateDocument } from '../documento/migrations';
-import { SAMPLE_CONTEXT } from '../documento/sample';
+import { sampleContext } from '../documento/sample';
 import type { InviteDoc } from '../documento/schema';
 import { InviteRenderer } from '../render/InviteRenderer';
 
 export function TemplateViewPage({ templateId, admin }: { templateId: number; admin: boolean }) {
   const [doc, setDoc] = useState<InviteDoc | null>(null);
+  const [categoria, setCategoria] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const load = admin ? conviteApi.templateAdmin(templateId) : conviteApi.template(templateId);
-    load.then((t) => setDoc(migrateDocument(t.documento))).catch((e) => setError(apiError(e)));
+    load.then((t) => { setCategoria(t.categoria); setDoc(migrateDocument(t.documento)); }).catch((e) => setError(apiError(e)));
   }, [templateId, admin]);
 
   if (error) return <p style={{ font: '14px Montserrat, sans-serif', color: '#555', textAlign: 'center', padding: 32 }}>{error}</p>;
   if (!doc) return null;
-  return <InviteRenderer doc={doc} mode="preview" ctx={SAMPLE_CONTEXT} />;
+  return <InviteRenderer doc={doc} mode="preview" ctx={sampleContext(categoria)} />;
 }

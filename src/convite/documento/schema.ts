@@ -353,6 +353,31 @@ export const LottieNode = z.object({
 });
 
 /** Felicitações: os convidados deixam mensagens e veem as dos outros (API /api/felicitacoes). */
+/** Programa do evento, com os momentos que o cliente preenche no painel. */
+export const ProgramNode = z.object({
+  ...base,
+  type: z.literal('program'),
+  props: z.object({
+    variant: z.enum(['timeline', 'cards']),
+    showLocal: z.boolean().default(true),
+    showMap: z.boolean().default(true),
+    accentColor: Color.optional(),
+    /** Sem momentos no painel, a secção não aparece no convite publicado. */
+    hideSectionWhenEmpty: z.boolean().default(true),
+  }),
+});
+
+/** Contas bancárias, carteiras móveis e lista de presentes, do painel. */
+export const GiftsNode = z.object({
+  ...base,
+  type: z.literal('gifts'),
+  props: z.object({
+    show: z.object({ contas: z.boolean(), carteiras: z.boolean(), presentes: z.boolean() }),
+    accentColor: Color.optional(),
+    hideSectionWhenEmpty: z.boolean().default(true),
+  }),
+});
+
 export const GuestbookNode = z.object({
   ...base,
   type: z.literal('guestbook'),
@@ -382,6 +407,8 @@ export const Node = z.discriminatedUnion('type', [
   IconNode,
   LottieNode,
   GuestbookNode,
+  ProgramNode,
+  GiftsNode,
 ]);
 export type Node = z.infer<typeof Node>;
 export type NodeType = Node['type'];

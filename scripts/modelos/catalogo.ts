@@ -43,10 +43,10 @@ export const FUNCOES: Record<number, Funcoes> = {
   24: fn({ declaracao: true, programa: true, galeria: 5, presentes: true, lojas: true, felicitacoes: true, dressCode: true }), // Emerald
   25: fn({ declaracao: true, programa: true, galeria: 5, presentes: true, lojas: true, felicitacoes: true, dressCode: true, menu: true, videoPreWedding: true, direto: true, capsula: true }), // Diamond
   21: fn({ galeria: 3 }), // Noivado Essencial
-  20: fn({ declaracao: true, galeria: 5, presentes: true, felicitacoes: true, capsula: true }), // Noivado Completo
+  20: fn({ declaracao: true, galeria: 5, presentes: true, lojas: true, felicitacoes: true, capsula: true }), // Noivado Completo
   19: fn({ galeria: 3 }), // Aniversário Essencial
-  18: fn({ declaracao: true, galeria: 5, presentes: true, felicitacoes: true, capsula: true }), // Thousand Things
-  22: fn({ declaracao: true, galeria: 5, presentes: true, felicitacoes: true, capsula: true }), // Graduação
+  18: fn({ declaracao: true, galeria: 5, presentes: true, lojas: true, felicitacoes: true, capsula: true }), // Thousand Things
+  22: fn({ declaracao: true, galeria: 5, presentes: true, lojas: true, felicitacoes: true, capsula: true }), // Graduação
   26: fn({ declaracao: true, programa: true, dressCode: true, musica: false }), // Corporativo
 };
 

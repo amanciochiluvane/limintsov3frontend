@@ -43,6 +43,8 @@ const DEFAULT_PROPS: { [T in NodeType]: NodeOf<T>['props'] } = {
   icon: { svg: '' },
   lottie: { src: '', loop: true, speed: 1 },
   guestbook: { title: 'Deixe a sua felicitação', buttonLabel: 'Enviar felicitação', showMessages: true },
+  program: { variant: 'timeline', showLocal: true, showMap: true, hideSectionWhenEmpty: true },
+  gifts: { show: { contas: true, carteiras: true, presentes: true }, hideSectionWhenEmpty: true },
 };
 
 const DEFAULT_STYLE: { [T in NodeType]?: NodeOf<T>['style']['desktop'] } = {
@@ -72,6 +74,8 @@ const DEFAULT_STYLE: { [T in NodeType]?: NodeOf<T>['style']['desktop'] } = {
   icon: { width: 40, height: 40, color: '$primary' },
   lottie: { width: 120, height: 120 },
   guestbook: { width: '100%', maxWidth: 560 },
+  program: { width: '100%', maxWidth: 720, color: '$text' },
+  gifts: { width: '100%', maxWidth: 980, color: '$text' },
 };
 
 export function defaultFrame(partial: Partial<Frame> = {}): Frame {

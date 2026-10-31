@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import {
   LuBox, LuCalendarClock, LuColumns2, LuListCollapse, LuGalleryHorizontalEnd, LuHeading, LuImage, LuMapPin, LuMinus,
-  LuMessageSquareHeart, LuMousePointerClick, LuMoveVertical, LuPilcrow, LuShapes, LuSignature, LuSparkles, LuSquareCheck, LuUserRound, LuVideo,
+  LuGift, LuListOrdered, LuMessageSquareHeart, LuMousePointerClick, LuMoveVertical, LuPilcrow, LuShapes, LuSignature, LuSparkles, LuSquareCheck, LuUserRound, LuVideo,
 } from 'react-icons/lu';
 import type { NodeType } from '../../documento/schema';
 import { h, type Subtree } from './sections';
@@ -52,6 +52,8 @@ export const ELEMENT_GROUPS: { title: string; items: ElementEntry[] }[] = [
       { key: 'contagem', label: 'Contagem', icon: <LuCalendarClock />, type: 'countdown', build: () => h('countdown') },
       { key: 'rsvp', label: 'Confirmação', icon: <LuSquareCheck />, type: 'rsvp', build: () => h('rsvp') },
       { key: 'felicitacoes', label: 'Felicitações', icon: <LuMessageSquareHeart />, type: 'guestbook', build: () => h('guestbook') },
+      { key: 'programa', label: 'Programa', icon: <LuListOrdered />, type: 'program', build: () => h('program') },
+      { key: 'presentes', label: 'Presentes', icon: <LuGift />, type: 'gifts', build: () => h('gifts') },
       { key: 'lottie', label: 'Animação', icon: <LuSparkles />, type: 'lottie', build: () => h('lottie') },
       { key: 'mapa', label: 'Mapa', icon: <LuMapPin />, type: 'map', build: () => h('map') },
       { key: 'galeria', label: 'Galeria', icon: <LuGalleryHorizontalEnd />, type: 'gallery', build: () => h('gallery') },

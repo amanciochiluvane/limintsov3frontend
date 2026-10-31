@@ -6,7 +6,7 @@
 //        [--api=http://localhost:4000] [--front=http://localhost:5173] [--todos] [--ids=1,2,3]
 // Por omissão só trata os templates sem miniatura; --todos refaz todas.
 import { chromium, type Page } from 'playwright';
-import { SAMPLE_CONTEXT } from '../src/convite/documento/sample';
+import { sampleContext } from '../src/convite/documento/sample';
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const API = arg('api') ?? 'http://localhost:4000';
@@ -37,9 +37,9 @@ async function openHarness(page: Page) {
   await page.waitForFunction(() => document.body.dataset.ready === '1');
 }
 
-async function render(page: Page, doc: unknown): Promise<Buffer> {
+async function render(page: Page, doc: unknown, categoria: string | null): Promise<Buffer> {
   // a miniatura mostra o convite, não a abertura (envelope)
-  await page.evaluate(([d, c]) => (window as unknown as { __renderInvite: (d: unknown, c: unknown, m: string, o: unknown) => void }).__renderInvite(d, c, 'preview', { noOpening: true }), [doc, SAMPLE_CONTEXT] as const);
+  await page.evaluate(([d, c]) => (window as unknown as { __renderInvite: (d: unknown, c: unknown, m: string, o: unknown) => void }).__renderInvite(d, c, 'preview', { noOpening: true }), [doc, sampleContext(categoria)] as const);
   // espera pelas fontes e pelas imagens do primeiro ecrã (no máximo 10 s: um ficheiro que nunca
   // responde não pode bloquear o resto), e um pouco pelas animações de entrada
   await page.evaluate(async () => {
@@ -80,8 +80,8 @@ async function main() {
     await openHarness(page);
     for (let t = todo.shift(); t; t = todo.shift()) {
       try {
-        const { documento } = await api<{ documento: unknown }>(`/admin/templates/${t.id}`);
-        const jpeg = await withTimeout(render(page, documento), 45000, 'desenho');
+        const { documento, categoria } = await api<{ documento: unknown; categoria: string | null }>(`/admin/templates/${t.id}`);
+        const jpeg = await withTimeout(render(page, documento, categoria), 45000, 'desenho');
         const form = new FormData();
         form.append('ficheiro', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), `${t.id}.jpg`);
         await api(`/admin/templates/${t.id}/miniatura`, { method: 'POST', body: form });

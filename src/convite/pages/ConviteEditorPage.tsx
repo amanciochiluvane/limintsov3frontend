@@ -18,7 +18,10 @@ import '../editor/editor.css';
 
 export function eventoToContext(e: EventoContexto): InviteContext {
   return {
-    evento: { tipo: e.tipo, data: e.data, hora: e.hora, local: e.local, organizacao: e.organizacao, mapa: e.mapa, galeria: e.galeria, musica: e.musica, protagonistas: e.protagonistas },
+    evento: {
+      tipo: e.tipo, data: e.data, hora: e.hora, local: e.local, organizacao: e.organizacao, mapa: e.mapa, galeria: e.galeria, musica: e.musica, protagonistas: e.protagonistas,
+      programa: e.programa, contas: e.contas, carteiras: e.carteiras, presentes: e.presentes,
+    },
   };
 }
 

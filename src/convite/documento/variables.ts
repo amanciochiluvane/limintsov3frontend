@@ -2,6 +2,12 @@
 // No convite publicado vêm do convidado (pelo token do link) e do evento;
 // no editor mostram os dados do evento e um convidado de exemplo.
 
+/** Dados que o cliente preenche no painel (blocos "Programa" e "Presentes"). */
+export interface ProgramaItem { momento: string; data: string | null; hora: string | null; local: string | null; coordenadas: [number, number] | null }
+export interface ContaBancaria { banco: string | null; titular: string | null; nib: string | null; conta: string | null }
+export interface CarteiraMovel { numero: string; titular: string | null; operadora: string | null }
+export interface PresenteItem { artigo: string | null; loja: string | null; contacto: string | null; localizacao: string | null }
+
 export interface InviteContext {
   convidado?: { nome?: string; mesa?: string | null; validade?: number | null } | null;
   evento?: {
@@ -15,6 +21,10 @@ export interface InviteContext {
     /** Música de fundo escolhida no painel. */
     musica?: string | null;
     protagonistas?: string[];
+    programa?: ProgramaItem[];
+    contas?: ContaBancaria[];
+    carteiras?: CarteiraMovel[];
+    presentes?: PresenteItem[];
   } | null;
   locale?: 'pt' | 'en';
 }

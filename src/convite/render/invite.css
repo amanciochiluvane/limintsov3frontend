@@ -278,3 +278,57 @@
   .inv-env, .inv-env-label { animation: none; }
   .inv-env-hint { animation: none; }
 }
+
+/* Programa e presentes (dados do painel). As cores vêm do texto do bloco (currentColor),
+   por isso servem em secções claras e escuras; o destaque é --inv-dados-acc. */
+.inv-programa-wrap, .inv-presentes-wrap { margin: 0 auto; }
+/* sem dados no painel: a secção não aparece ao convidado */
+.inv-section:has(.inv-dados-vazio) { display: none !important; }
+.inv-dados-aviso {
+  padding: 18px 20px; border: 1.5px dashed color-mix(in srgb, currentColor 35%, transparent); border-radius: 12px;
+  font-family: var(--inv-f-body); font-size: 14px; line-height: 1.5; text-align: center; opacity: .8;
+}
+
+.inv-programa { display: flex; flex-direction: column; font-family: var(--inv-f-body); }
+.inv-programa-item { display: grid; grid-template-columns: 96px 1px 1fr; gap: 22px; align-items: center; padding: 14px 0; }
+.inv-programa-hora { font-family: var(--inv-f-heading); font-size: 28px; line-height: 1.1; text-align: right; color: var(--inv-dados-acc); }
+.inv-programa-hora small { display: block; margin-top: 4px; font-family: var(--inv-f-body); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; opacity: .7; color: currentColor; }
+.inv-programa-linha { align-self: stretch; min-height: 48px; background: var(--inv-c-accent); }
+.inv-programa-texto { display: flex; flex-direction: column; gap: 3px; text-align: left; }
+.inv-programa-texto strong { font-size: 16px; font-weight: 600; letter-spacing: .5px; }
+.inv-programa-texto span { font-size: 14px; opacity: .72; }
+.inv-programa-mapa { margin-top: 4px; font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--inv-dados-acc); text-decoration: none; }
+.inv-programa-cards { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.inv-programa-cards .inv-programa-item {
+  grid-template-columns: 1fr; gap: 8px; width: 230px; padding: 26px 18px; text-align: center; border-radius: 16px;
+  background: color-mix(in srgb, currentColor 4%, transparent); border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.inv-programa-cards .inv-programa-hora { text-align: center; font-size: 30px; }
+.inv-programa-cards .inv-programa-linha { display: none; }
+.inv-programa-cards .inv-programa-texto { text-align: center; align-items: center; }
+@container inv (max-width: 767px) {
+  .inv-programa-item { grid-template-columns: 70px 1px 1fr; gap: 16px; }
+  .inv-programa-hora { font-size: 22px; }
+  .inv-programa-cards .inv-programa-item { width: calc(50% - 8px); padding: 20px 10px; }
+  .inv-programa-cards .inv-programa-hora { font-size: 24px; }
+}
+
+.inv-presentes { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; font-family: var(--inv-f-body); }
+.inv-presentes-cartao {
+  display: flex; flex-direction: column; gap: 12px; width: 300px; padding: 28px 24px; border-radius: 16px; text-align: center;
+  background: color-mix(in srgb, currentColor 4%, transparent); border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.inv-presentes-tipo { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--inv-dados-acc); }
+.inv-presentes-linha { display: flex; flex-direction: column; gap: 2px; }
+.inv-presentes-rotulo { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; opacity: .65; }
+.inv-presentes-valor { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-family: var(--inv-f-heading); font-size: 18px; word-break: break-word; }
+.inv-presentes-copiar {
+  font: 600 11px/1 var(--inv-f-body); letter-spacing: 1px; text-transform: uppercase; padding: 6px 10px; border-radius: 999px; cursor: pointer;
+  background: transparent; color: var(--inv-dados-acc); border: 1px solid color-mix(in srgb, var(--inv-dados-acc) 60%, transparent);
+}
+.inv-presentes-lista { text-align: left; }
+.inv-presentes-lista .inv-presentes-tipo { text-align: center; }
+.inv-presentes-artigo { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.inv-presentes-artigo strong { font-size: 15px; }
+.inv-presentes-artigo span { font-size: 13px; opacity: .72; }
+@container inv (max-width: 767px) { .inv-presentes-cartao { width: 100%; } }

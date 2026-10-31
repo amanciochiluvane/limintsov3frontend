@@ -4,7 +4,7 @@ import { LuSave } from 'react-icons/lu';
 import { apiError, conviteApi, TEMPLATE_CATEGORIES, type Eu } from '../api';
 import { createBlankDocument } from '../documento/factory';
 import { migrateDocument } from '../documento/migrations';
-import { SAMPLE_CONTEXT } from '../documento/sample';
+import { sampleContext } from '../documento/sample';
 import type { InviteDoc } from '../documento/schema';
 import { EditorShell } from '../editor/EditorShell';
 import { useAutosave, type PersistenceAdapter } from '../editor/state/persistence';
@@ -59,7 +59,7 @@ function LoadedTemplate({ initial, onBack, ydoc, provider }: { initial: LoadedTe
   const [meta, setMeta] = useState({ nome: initial.nome, categoria: initial.categoria ?? '' });
   const [askMeta, setAskMeta] = useState(initial.id === null);
   // templates: só a equipa os edita
-  const store = useMemo(() => createEditorStore(initial.doc, SAMPLE_CONTEXT, ydoc, { advanced: true }), [initial, ydoc]);
+  const store = useMemo(() => createEditorStore(initial.doc, sampleContext(initial.categoria), ydoc, { advanced: true }), [initial, ydoc]);
 
   // sem tempo real: grava pela API, só depois de o template existir (a primeira gravação pede nome)
   const adapter = useMemo<PersistenceAdapter>(() => ({
@@ -85,7 +85,7 @@ function LoadedTemplate({ initial, onBack, ydoc, provider }: { initial: LoadedTe
     id.current = templateId;
     store.getState().setSaveStatus('saved');
     // miniatura do catálogo, em segundo plano (não atrasa nem impede a gravação)
-    captureThumbnail(store.getState().doc, SAMPLE_CONTEXT)
+    captureThumbnail(store.getState().doc, sampleContext(meta.categoria))
       .then((blob) => conviteApi.miniaturaTemplate(templateId, blob))
       .catch((e) => console.warn('Miniatura do template não atualizada:', e));
   };

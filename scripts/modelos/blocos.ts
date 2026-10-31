@@ -327,36 +327,18 @@ export class Construtor {
     return sec;
   }
 
+  /** Programa: os momentos vêm do painel do evento (bloco "Programa"). */
   programa(): Arvore {
     const S = this.S;
     const fundo = this.proximoFundo();
-    const tinta = this.tinta(fundo);
-    const itens = this.x.programa;
-    const titulo = this.titulo(S.tipo === 'corporativo' ? 'Agenda' : 'O grande dia', S.tipo === 'corporativo' ? 'Programa do dia' : 'Programa', fundo);
-    if (S.programa === 'cartoes') {
-      return this.seccao('Programa', [
-        titulo,
-        caixa({ direction: 'row', wrap: true, justify: 'center', gap: 18, maxWidth: 1000, align: 'stretch' }, itens.map(([hora, nome, detalhe], i) =>
-          this.cartao([
-            deco('relogio', 44, { cor: '$accent' }),
-            t(hora, { fontFamily: '$heading', fontSize: 30, color: this.escura(fundo) ? BRANCO : '$primary' }),
-            t(nome, { fontFamily: '$body', fontSize: 15, fontWeight: 600, letterSpacing: 1.5, textTransform: 'uppercase', color: tinta }),
-            detalhe ? t(detalhe, { fontFamily: '$body', fontSize: 14, color: this.tinta(fundo, true) }) : null,
-          ], fundo, { width: 230 }, { width: '47%', padding: [20, 10, 20, 10], gap: 6 })
-          ).map((c, i) => ({ ...c, nodes: { ...c.nodes, [c.rootId]: { ...c.nodes[c.rootId], animation: anim('fade-up', i * 120) } } }))),
-      ]);
-    }
+    const claro = this.escura(fundo);
     return this.seccao('Programa', [
-      titulo,
-      caixa({ gap: 0, maxWidth: 560 }, itens.map(([hora, nome, detalhe], i) =>
-        caixa({ direction: 'row', align: 'center', gap: 22, padding: [14, 0, 14, 0] }, [
-          t(hora, { fontFamily: '$heading', fontSize: 28, color: this.escura(fundo) ? BRANCO : '$primary', width: 96, textAlign: 'right' }, { mobile: { fontSize: 22, width: 70 } }),
-          h('shape', { props: { shape: 'rect' }, style: { desktop: { width: 1, height: 52, background: { kind: 'color', color: '$accent' } } } }),
-          caixa({ align: 'start', gap: 2, width: 'auto', grow: 1 }, [
-            t(nome, { fontFamily: '$body', fontSize: 16, fontWeight: 600, letterSpacing: 1, textAlign: 'left', color: tinta }, { mobile: { fontSize: 14.5 } }),
-            detalhe ? t(detalhe, { fontFamily: '$body', fontSize: 14, textAlign: 'left', color: this.tinta(fundo, true) }, { mobile: { fontSize: 13 } }) : null,
-          ]),
-        ], { anim: anim('fade-up', i * 110) }))),
+      this.titulo(S.tipo === 'corporativo' ? 'Agenda' : 'O grande dia', S.tipo === 'corporativo' ? 'Programa do dia' : 'Programa', fundo),
+      h('program', {
+        props: { variant: S.programa === 'cartoes' ? 'cards' : 'timeline', showLocal: true, showMap: true, hideSectionWhenEmpty: true, ...(claro ? { accentColor: BRANCO } : {}) },
+        style: { desktop: { width: '100%', maxWidth: S.programa === 'cartoes' ? 1000 : 600, color: this.tinta(fundo) } },
+        animation: anim('fade-up', 150),
+      }),
     ]);
   }
 
@@ -390,26 +372,18 @@ export class Construtor {
     ]);
   }
 
+  /** Presentes: contas, carteiras e lista de presentes do painel (bloco "Presentes"). */
   presentes(lojas: boolean): Arvore {
     const fundo = this.proximoFundo();
-    const tinta = this.tinta(fundo);
-    const suave = this.tinta(fundo, true);
-    const linha = (rotulo: string, valor: string) => caixa({ gap: 2 }, [
-      t(rotulo, { fontFamily: '$body', fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: suave }),
-      t(valor, { fontFamily: '$heading', fontSize: 19, color: tinta }, { mobile: { fontSize: 17 } }),
-    ]);
-    const cartoes = [
-      this.cartao([deco('envelope', 52, { cor: '$accent' }), t('Transferência bancária', { fontFamily: '$body', fontSize: 14, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: tinta }),
-        linha('Banco', 'BCI'), linha('Titular', this.S.tipo === 'casamento' || this.S.tipo === 'noivado' ? '{{protagonistas}}' : this.S.tipo === 'batizado' ? 'Pais de {{protagonista1}}' : '{{protagonista1}}'), linha('NIB', '0008 0000 1234 5678 9012 3')], fundo, { width: 300 }, { width: '100%' }),
-      this.cartao([deco('presente', 50, { cor: '$accent' }), t('Carteira móvel', { fontFamily: '$body', fontSize: 14, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: tinta }),
-        linha('M-Pesa', '84 123 4567'), linha('e-Mola', '86 123 4567')], fundo, { width: 300 }, { width: '100%' }),
-      lojas ? this.cartao([deco('presente', 50, { cor: '$accent' }), t('Lista de presentes', { fontFamily: '$body', fontSize: 14, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: tinta }),
-        linha('Loja', 'Casa & Ideias — Av. Julius Nyerere'), linha('Online', 'listadepresentes.co.mz/casal')], fundo, { width: 300 }, { width: '100%' }) : null,
-    ];
+    const claro = this.escura(fundo);
     return this.seccao('Presentes', [
       this.titulo('Com gratidão', 'Presentes', fundo),
       this.paragrafo(this.x.presentes, fundo),
-      caixa({ direction: 'row', wrap: true, justify: 'center', gap: 18, maxWidth: 1000, align: 'stretch' }, cartoes),
+      h('gifts', {
+        props: { show: { contas: true, carteiras: true, presentes: lojas }, hideSectionWhenEmpty: true, ...(claro ? { accentColor: BRANCO } : {}) },
+        style: { desktop: { width: '100%', maxWidth: 1000, color: this.tinta(fundo) } },
+        animation: anim('fade-up', 150),
+      }),
     ]);
   }
 

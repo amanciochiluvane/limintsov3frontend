@@ -12,6 +12,7 @@ import { Guestbook, Lottie, MusicPlayer, type GuestbookHandler } from './extras'
 import { SectionDividers } from './dividers';
 import { DesktopLock, useIsDesktop } from './DesktopLock';
 import { Envelope } from './Envelope';
+import { Presentes, Programa } from './dados';
 import { cleanClassName } from './customCss';
 import './invite.css';
 
@@ -243,6 +244,10 @@ function NodeElement({ node }: { node: Node }) {
       return <IconElement node={node} common={common} />;
     case 'lottie':
       return <div {...common} className={`inv-lottie ${common.className}`}>{withLoop(node, env.mode, <Lottie node={node} play={env.mode !== 'edit'} />)}</div>;
+    case 'program':
+      return <div {...common} className={`inv-programa-wrap ${common.className}`}><Programa node={node} ctx={env.ctx} mode={env.mode} /></div>;
+    case 'gifts':
+      return <div {...common} className={`inv-presentes-wrap ${common.className}`}><Presentes node={node} ctx={env.ctx} mode={env.mode} /></div>;
     case 'guestbook':
       return (
         <div {...common} className={`inv-guestbook-wrap ${common.className}`}>

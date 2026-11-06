@@ -25,7 +25,7 @@ const mapText = (html: string, fn: (text: string) => string) =>
 
 /** Palavras que nunca são nomes de pessoas, mesmo com maiúscula. */
 const NOT_NAMES = new Set(
-  `deus jesus cristo senhor senhora nossa nosso santo santa sao convite convites casamento casamentos wedding birthday
+  `nova novo novas novos deus jesus cristo senhor senhora nossa nosso santo santa sao convite convites casamento casamentos wedding birthday
   aniversario anos years save date the and our of cha panela lobolo noivado baby shower familia family love amor forever
   sempre story historia celebration party festa welcome bem vindo vinda programa program rsvp menu dress code gift
   presente presentes noiva noivo noivos bride groom pais mae pai filho filha mr mrs sr sra dr dra eng engo the

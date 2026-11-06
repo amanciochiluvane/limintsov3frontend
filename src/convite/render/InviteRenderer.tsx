@@ -7,7 +7,7 @@ import { applyVariables, type InviteContext } from '../documento/variables';
 import { color, documentCss, fillToCss, nodeClass, usedFonts } from './css';
 import { useGoogleFonts } from './fonts';
 import { recolorSvg, sanitizeSvg } from './svg';
-import { Countdown, Gallery, MapEmbed, Rsvp, Video, type RsvpHandler } from './widgets';
+import { Countdown, Gallery, MapEmbed, Rsvp, Video, type RsvpHandler, Calendario } from './widgets';
 import { Guestbook, Lottie, MusicPlayer, type GuestbookHandler } from './extras';
 import { SectionDividers } from './dividers';
 import { DesktopLock, useIsDesktop } from './DesktopLock';
@@ -31,6 +31,8 @@ interface RenderEnv {
   /** Ecrã de abertura já fechado pelo convidado. */
   coverOpened: boolean;
   openCover: () => void;
+  /** A página desceu do primeiro ecrã (barras fixas que só aparecem ao rolar). */
+  scrolled: boolean;
 }
 
 const Env = createContext<RenderEnv | null>(null);
@@ -55,8 +57,8 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
   const css = useMemo(() => documentCss(doc), [doc]);
   const musicSrc = doc.page.music?.source === 'evento' ? ctx.evento?.musica : doc.page.music?.src;
   const isDesktop = useIsDesktop();
-  // só no convite publicado: no editor e na pré-visualização vê-se sempre o convite
-  const locked = mode === 'live' && !!doc.page.desktopLock && isDesktop;
+  // o convite é só para telemóvel: publicado, no computador mostra o código QR para o abrir lá
+  const locked = mode === 'live' && isDesktop;
   useGoogleFonts(useMemo(() => usedFonts(doc), [doc]));
   const rootRef = useRef<HTMLDivElement>(null);
   const [coverOpened, setCoverOpened] = useState(false);
@@ -65,7 +67,11 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
   const [envelopeGone, setEnvelopeGone] = useState(false);
   // as animações só começam depois de abrir o convite (senão correm por trás da capa ou do envelope)
   const hasCover = useMemo(() => doc.root.some((id) => (doc.nodes[id] as NodeOf<'section'> | undefined)?.props.cover), [doc.root, doc.nodes]);
-  useEntranceAnimations(rootRef, (mode === 'live' || mode === 'preview') && (!hasCover || coverOpened) && (!opening || envelopeGone));
+  const animate = (mode === 'live' || mode === 'preview') && (!opening || envelopeGone);
+  useEntranceAnimations(rootRef, animate && (!hasCover || coverOpened));
+  // o conteúdo da própria capa anima logo (é o que o convidado vê primeiro)
+  useEntranceAnimations(rootRef, animate && hasCover && !coverOpened, '.inv-cover ');
+  const scrolled = useScrolledPastFirstScreen(mode !== 'edit' && doc.root.some((id) => (doc.nodes[id] as NodeOf<'section'> | undefined)?.props.pinnedReveal));
   const startMusic = useCallback(() => window.dispatchEvent(new Event('inv:open')), []);
   const openCover = useCallback(() => {
     setCoverOpened(true);
@@ -73,8 +79,8 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
   }, []);
 
   const env = useMemo<RenderEnv>(
-    () => ({ nodes: doc.nodes, mode, ctx: { ...ctx, locale: doc.meta.locale }, rsvp, guestbook, onAction, editingTextId, textEditor, coverOpened, openCover }),
-    [doc.nodes, mode, ctx, doc.meta.locale, rsvp, guestbook, onAction, editingTextId, textEditor, coverOpened, openCover]
+    () => ({ nodes: doc.nodes, mode, ctx: { ...ctx, locale: doc.meta.locale }, rsvp, guestbook, onAction, editingTextId, textEditor, coverOpened, openCover, scrolled }),
+    [doc.nodes, mode, ctx, doc.meta.locale, rsvp, guestbook, onAction, editingTextId, textEditor, coverOpened, openCover, scrolled]
   );
 
   if (locked) {
@@ -91,7 +97,7 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
   return (
     <Env.Provider value={env}>
       <style>{css}</style>
-      <div ref={rootRef} className={`inv-root${mode === 'edit' ? ' inv-editing' : ''}${className ? ` ${className}` : ''}`} style={style} lang={doc.meta.locale}>
+      <div ref={rootRef} className={`inv-root${mode === 'edit' ? ' inv-editing' : ' inv-telemovel'}${className ? ` ${className}` : ''}`} style={style} lang={doc.meta.locale}>
         {doc.root.map((id) => <NodeView key={id} id={id} />)}
         {musicSrc && mode !== 'edit' && <MusicPlayer src={musicSrc} autoplay={doc.page.music!.autoplay} />}
       </div>
@@ -102,8 +108,25 @@ export function InviteRenderer({ doc, mode, ctx = {}, rsvp, guestbook, onAction,
   );
 }
 
-/** Ativa as animações de entrada quando os nós entram no ecrã. */
-function useEntranceAnimations(rootRef: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
+/** A página já desceu mais de meio ecrã (as barras fixas "ao rolar" aparecem). */
+function useScrolledPastFirstScreen(enabled: boolean) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    // a janela (convite publicado) ou o contentor que rola (pré-visualização no editor)
+    const check = (e?: Event) => {
+      const el = e?.target instanceof Element ? e.target : null;
+      setPast(el ? el.scrollTop > el.clientHeight * 0.5 : window.scrollY > window.innerHeight * 0.5);
+    };
+    check();
+    document.addEventListener('scroll', check, { passive: true, capture: true });
+    return () => document.removeEventListener('scroll', check, { capture: true });
+  }, [enabled]);
+  return past;
+}
+
+/** Ativa as animações de entrada quando os nós entram no ecrã (scope: só dentro de um seletor). */
+function useEntranceAnimations(rootRef: React.RefObject<HTMLDivElement | null>, enabled: boolean, scope = '') {
   useEffect(() => {
     const root = rootRef.current;
     if (!root || !enabled) return;
@@ -116,12 +139,12 @@ function useEntranceAnimations(rootRef: React.RefObject<HTMLDivElement | null>, 
       }),
       { threshold: 0.12, rootMargin: '0px 0px -5% 0px' }
     );
-    const observe = () => root.querySelectorAll('.inv-anim:not(.inv-in)').forEach((el) => io.observe(el));
+    const observe = () => root.querySelectorAll(`${scope}.inv-anim:not(.inv-in)`).forEach((el) => io.observe(el));
     observe();
     const mo = new MutationObserver(observe);
     mo.observe(root, { childList: true, subtree: true });
     return () => { io.disconnect(); mo.disconnect(); };
-  }, [rootRef, enabled]);
+  }, [rootRef, enabled, scope]);
 }
 
 const NodeView = memo(function NodeView({ id }: { id: string }) {
@@ -164,7 +187,9 @@ function useActionHandler(action: Action | undefined) {
     if (action.kind === 'open') { e.preventDefault(); openCover(); return; }
     if (action.kind === 'scroll') {
       e.preventDefault();
-      document.querySelector(`[data-node-id="${action.target}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // o destino é um nó ou a âncora de uma secção (ex.: "#rsvp" nas barras de navegação importadas)
+      const el = document.querySelector(`[data-node-id="${CSS.escape(action.target)}"]`) ?? document.getElementById(action.target);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     if (action.kind === 'url' || action.kind === 'whatsapp') return; // o <a> trata
@@ -189,7 +214,9 @@ function NodeElement({ node }: { node: Node }) {
       // ecrã de abertura: fixo por cima do convite até ser aberto (no editor é uma secção normal)
       const cover = node.props.cover && env.mode !== 'edit';
       if (cover && env.coverOpened) return null;
-      const pinned = node.props.pinned && env.mode !== 'edit' ? ` inv-pinned-${node.props.pinned}` : '';
+      const pinned = node.props.pinned && env.mode !== 'edit'
+        ? ` inv-pinned-${node.props.pinned}${node.props.pinnedReveal && !env.scrolled ? ' inv-pinned-hidden' : ''}`
+        : '';
       return (
         <section {...common} className={`inv-section ${common.className}${cover ? ' inv-cover' : ''}${pinned}`} id={node.props.anchor || undefined}>
           <SectionDividers top={node.props.dividers?.top} bottom={node.props.dividers?.bottom} />
@@ -217,11 +244,21 @@ function NodeElement({ node }: { node: Node }) {
         <div {...common} className={`inv-divider ${common.className}`}>
           {node.props.variant === 'ornament'
             ? <div className="inv-divider-ornament"><span>{node.props.ornament || '❦'}</span></div>
-            : <div className={`inv-divider-${node.props.variant}`} />}
+            : node.props.variant === 'icon'
+              ? (
+                <div className="inv-divider-icon">
+                  {node.props.icon?.startsWith('http')
+                    ? <span><img src={node.props.icon} alt="" /></span>
+                    : <span dangerouslySetInnerHTML={{ __html: sanitizeSvg(node.props.icon ?? '') }} />}
+                </div>
+              )
+              : <div className={`inv-divider-${node.props.variant}`} />}
         </div>
       );
     case 'spacer':
       return <div {...common} className={`inv-spacer ${common.className}`} />;
+    case 'calendar':
+      return <div {...common} className={`inv-calendar-wrap ${common.className}`}><Calendario node={node} ctx={env.ctx} /></div>;
     case 'countdown':
       return (
         <div {...common} className={`inv-countdown inv-countdown-${node.props.variant} ${common.className}`}>
@@ -231,7 +268,7 @@ function NodeElement({ node }: { node: Node }) {
     case 'map':
       return <div {...common} className={`inv-map ${common.className}`}><MapEmbed node={node} ctx={env.ctx} interactive={env.mode !== 'edit'} /></div>;
     case 'rsvp':
-      return <div {...common} className={`inv-rsvp ${common.className}`} id="confirmar"><Rsvp node={node} handler={env.rsvp} interactive={env.mode === 'live'} /></div>;
+      return <div {...common} className={`inv-rsvp ${common.className}`} id="confirmar"><Rsvp node={node} handler={env.rsvp} interactive={env.mode === 'live'} ctx={env.ctx} /></div>;
     case 'video':
       return <div {...common} className={`inv-video ${common.className}`}><Video node={node} interactive={env.mode !== 'edit'} live={env.mode === 'live'} /></div>;
     case 'gallery':
@@ -284,16 +321,19 @@ function AccordionElement({ node, accordion, common }: { node: NodeOf<'container
     ...(accordion.borderColor ? { '--acc-border': color(accordion.borderColor) } : {}),
     ...(accordion.radius !== undefined ? { '--acc-radius': `${accordion.radius}px` } : {}),
   } as CSSProperties;
+  const lead = accordion.leadIcon ? <span className="inv-button-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: sanitizeSvg(accordion.leadIcon) }} /> : null;
   return (
     <div {...common} className={`inv-container inv-accordion ${common.className}`} style={{ ...common.style, ...vars }}>
       {node.children.map((c, i) => {
         const isOpen = editing || open.has(i);
-        const title = accordion.titles[i]?.trim() || `Item ${i + 1}`;
+        const title = applyVariables(accordion.titles[i]?.trim() || `Item ${i + 1}`, env.ctx, env.mode === 'live' ? 'empty' : 'sample');
         return (
           <div key={c} className={`inv-acc-item${isOpen ? ' open' : ''}`}>
-            <button type="button" className="inv-acc-head" aria-expanded={isOpen} onClick={editing ? undefined : () => toggle(i)}>
+            <button type="button" className={`inv-acc-head${accordion.centered ? ' center' : ''}`} aria-expanded={isOpen} onClick={editing ? undefined : () => toggle(i)}>
+              {accordion.leadIcon && !accordion.leadIconEnd && lead}
               <span>{title}</span>
-              <span className={`inv-acc-icon ${accordion.icon}`} aria-hidden="true" />
+              {accordion.leadIcon && accordion.leadIconEnd && lead}
+              {!accordion.leadIcon && <span className={`inv-acc-icon ${accordion.icon}`} aria-hidden="true" />}
             </button>
             <div className="inv-acc-panel"><div><NodeView id={c} /></div></div>
           </div>
@@ -362,8 +402,10 @@ function ButtonElement({ node, common }: { node: NodeOf<'button'>; common: Commo
   const onClick = useActionHandler(node.props.action);
   const href = actionHref(node.props.action);
   const external = node.props.action.kind === 'url' ? node.props.action.newTab : node.props.action.kind === 'whatsapp';
+  const icon = useMemo(() => (node.props.icon ? sanitizeSvg(node.props.icon) : ''), [node.props.icon]);
   return (
     <a {...common} className={`inv-button ${common.className}`} href={href ?? '#'} onClick={onClick} target={external ? '_blank' : undefined} rel="noopener noreferrer" role="button">
+      {icon && <span className="inv-button-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon }} />}
       {node.props.label}
     </a>
   );

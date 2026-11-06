@@ -8,6 +8,9 @@ const ENVELOPE = {
   background: { kind: 'color', color: '$background' },
 };
 
+// o convite publicado é só para telemóvel
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
 test('o convidado vê o envelope com o seu nome e abre-o com um toque', async ({ page, errosPagina }) => {
   page.on('pageerror', (e) => errosPagina.push(e.message));
   const [primeiro] = await api(await tokenAdmin(), 'GET', '/convites/admin/templates');

@@ -1,8 +1,8 @@
 // Controlos do inspetor.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { LuChevronDown, LuChevronRight, LuMonitor, LuSmartphone, LuTablet, LuUndo2 } from 'react-icons/lu';
-import type { Breakpoint, Fill, Length, Spacing, Style } from '../../documento/schema';
+import { LuChevronDown, LuChevronRight, LuUndo2 } from 'react-icons/lu';
+import type { Fill, Length, Spacing, Style } from '../../documento/schema';
 import { resolveStyle, styleSource } from '../../documento/responsive';
 import { FONT_LIBRARY } from '../../render/fonts';
 import { setStyle } from '../state/ops';
@@ -26,19 +26,6 @@ export function useStyleField<K extends keyof Style>(ids: string[], key: K) {
   };
 }
 
-const BP_ICON: Record<Breakpoint, ReactNode> = { desktop: <LuMonitor size={11} />, tablet: <LuTablet size={11} />, mobile: <LuSmartphone size={11} /> };
-
-/** Indicador "alterado só neste aparelho" com reposição. */
-export function BpFlag({ field }: { field: { overridden: boolean; reset: () => void } }) {
-  const bp = useEditor((s) => s.breakpoint);
-  if (!field.overridden) return null;
-  return (
-    <button className="ed-bp-flag" title="Alterado só neste aparelho — clique para usar o valor herdado" onClick={field.reset}>
-      {BP_ICON[bp]}
-    </button>
-  );
-}
-
 // ─── Estrutura ────────────────────────────────────────────────────────────────
 
 export function Group({ title, children, defaultOpen = true, right }: { title: string; children: ReactNode; defaultOpen?: boolean; right?: ReactNode }) {
@@ -57,10 +44,10 @@ export function Group({ title, children, defaultOpen = true, right }: { title: s
   );
 }
 
-export function Row({ label, children, flag }: { label: ReactNode; children: ReactNode; flag?: ReactNode }) {
+export function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="ed-row">
-      <label>{label}{flag}</label>
+      <label>{label}</label>
       <div className="ed-ctl">{children}</div>
     </div>
   );

@@ -66,7 +66,6 @@ export interface EditorState {
   select: (ids: string[], additive?: boolean) => void;
   setHover: (id: string | null) => void;
   setEditingText: (id: string | null) => void;
-  setBreakpoint: (bp: Breakpoint) => void;
   setZoom: (zoom: number, fit?: boolean) => void;
   setLeftTab: (tab: LeftTab | null) => void;
   setAddTab: (tab: AddTab) => void;
@@ -105,7 +104,7 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
     selection: [],
     hoverId: null,
     editingTextId: null,
-    breakpoint: 'desktop',
+    breakpoint: 'mobile', // o convite é só para telemóvel
     zoom: 1,
     fitZoom: true,
     leftTab: 'add',
@@ -132,7 +131,6 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
     },
     setHover: (hoverId) => set({ hoverId }),
     setEditingText: (editingTextId) => set({ editingTextId }),
-    setBreakpoint: (breakpoint) => set({ breakpoint, fitZoom: true }),
     setZoom: (zoom, fit = false) => set({ zoom: Math.min(4, Math.max(0.1, zoom)), fitZoom: fit }),
     setLeftTab: (leftTab) => set({ leftTab }),
     setAddTab: (addTab) => set({ addTab, leftTab: 'add' }),

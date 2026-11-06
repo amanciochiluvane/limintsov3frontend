@@ -67,7 +67,18 @@ export function lineHeight(v: unknown, fontSize?: number): number | undefined {
   const size = num(sl.size);
   if (size === null) return undefined;
   if (!sl.unit || sl.unit === 'em' || sl.unit === '') return size;
-  if (sl.unit === 'px' && fontSize) return Math.round((size / fontSize) * 100) / 100;
+  const abs = lineHeightPx(v);
+  if (abs !== undefined && fontSize) return Math.round((abs / fontSize) * 100) / 100;
+  return undefined;
+}
+
+/** Line-height absoluto (px ou rem) em px; undefined se for relativo à letra (em ou sem unidade). */
+function lineHeightPx(v: unknown): number | undefined {
+  const sl = v as Slider | undefined;
+  const size = num(sl?.size);
+  if (size === null || !sl) return undefined;
+  if (sl.unit === 'px') return size;
+  if (sl.unit === 'rem') return size * 16;
   return undefined;
 }
 
@@ -135,6 +146,8 @@ export function typography(s: Settings, prefix: string, kit: Kit): Partial<Recor
   }
 
   const out: Partial<Record<Breakpoint, Style>> = {};
+  // um line-height em px/rem fica igual quando a letra muda noutro aparelho; o nosso é relativo
+  let absLh: number | undefined;
   for (const bp of ['desktop', 'tablet', 'mobile'] as Breakpoint[]) {
     const st: Style = {};
     const suf = BP_SUFFIX[bp];
@@ -152,10 +165,16 @@ export function typography(s: Settings, prefix: string, kit: Kit): Partial<Recor
     }
     const size = sliderPx(src[`${p}_font_size${suf}`]);
     if (size) st.fontSize = Math.round(size * 10) / 10;
-    const lh = lineHeight(src[`${p}_line_height${suf}`], size ?? sliderPx(src[`${p}_font_size`]));
-    if (lh) st.lineHeight = lh;
+    const lhRaw = src[`${p}_line_height${suf}`];
+    const lh = lineHeight(lhRaw, size ?? sliderPx(src[`${p}_font_size`]));
+    if (lh) {
+      st.lineHeight = lh;
+      absLh = lineHeightPx(lhRaw);
+    } else if (size && absLh !== undefined) st.lineHeight = Math.round((absLh / size) * 100) / 100;
     const ls = sliderPx(src[`${p}_letter_spacing${suf}`], size ?? 16);
     if (ls !== undefined) st.letterSpacing = ls;
+    const ws = sliderPx(src[`${p}_word_spacing${suf}`], size ?? sliderPx(src[`${p}_font_size`]) ?? 16);
+    if (ws !== undefined) st.wordSpacing = ws;
     if (Object.keys(st).length) out[bp] = st;
   }
   return out;

@@ -96,8 +96,10 @@ function imageUrl(v: unknown, ctx: Ctx): string | undefined {
   const id = Number(img.id);
   if (id && ctx.wp.attachments.has(id)) return ctx.wp.attachments.get(id);
   if (!img.url) return undefined;
+  const local = /^https?:\/\/site\.local\//.test(img.url);
   const path = img.url.match(/\/wp-content\/uploads\/(.+)$/)?.[1];
   if (path && ctx.wp.attachmentByPath.has(path)) return ctx.wp.attachments.get(ctx.wp.attachmentByPath.get(path)!);
+  if (local) return undefined;
   return img.url.replace(/^http:\/\/(?!localhost)/, 'https://');
 }
 
@@ -136,10 +138,11 @@ function background(s: Settings, prefix: string, ctx: Ctx, bp: Breakpoint): Fill
     return {
       kind: 'image',
       src: img,
-      size: size === 'contain' ? 'contain' : size === 'auto' ? 'auto' : 'cover',
-      position: typeof pos === 'string' && pos && pos !== 'initial' ? pos : 'center center',
+      size: customBgSize(s, prefix, bp, size) ?? (size === 'contain' ? 'contain' : size === 'auto' ? 'auto' : 'cover'),
+      position: customBgPosition(s, prefix, bp, pos) ?? (typeof pos === 'string' && pos && pos !== 'initial' ? pos : 'center center'),
       repeat: (get(s, `${prefix}_repeat`, bp) ?? s[`${prefix}_repeat`]) === 'repeat',
       fixed: s[`${prefix}_attachment`] === 'fixed' ? true : undefined,
+      backColor: col,
     };
   }
   if (col && bp === 'desktop') return { kind: 'color', color: col };
@@ -147,30 +150,105 @@ function background(s: Settings, prefix: string, ctx: Ctx, bp: Breakpoint): Fill
   return undefined;
 }
 
-/** Sobreposição (cor ou degradê) por cima da imagem de fundo (background_overlay_*). */
-function withOverlay(fill: Fill | undefined, s: Settings, ctx: Ctx): Fill | undefined {
-  if (!fill || fill.kind !== 'image') return fill;
-  const op = Number((s.background_overlay_opacity as { size?: number } | undefined)?.size ?? 0.5);
-  if (s.background_overlay_background === 'gradient') {
-    const a = color(s, 'background_overlay_color', ctx.kit) ?? 'transparent';
-    const b = color(s, 'background_overlay_color_b', ctx.kit) ?? 'transparent';
-    const at = (k: string, d: number) => Number((s[k] as { size?: number } | undefined)?.size ?? d);
-    return {
-      ...fill,
-      overlayGradient: {
-        angle: at('background_overlay_gradient_angle', 180),
-        stops: [
-          { color: applyOpacity(a, op), at: at('background_overlay_color_stop', 0) },
-          { color: applyOpacity(b, op), at: at('background_overlay_color_b_stop', 100) },
-        ],
-      },
-    };
+const notEmpty = (v: unknown) => v !== undefined && v !== '' && !(typeof v === 'object' && v !== null && (v as { size?: unknown }).size === '');
+
+/** Valor com herança: o do aparelho ou o do maior acima dele. */
+function inherited(s: Settings, key: string, bp: Breakpoint): unknown {
+  for (const b of BREAKPOINTS.slice(0, BREAKPOINTS.indexOf(bp) + 1).reverse()) {
+    const v = get(s, key, b);
+    if (notEmpty(v)) return v;
   }
-  if (s.background_overlay_background !== 'classic') return fill;
-  const c = color(s, 'background_overlay_color', ctx.kit);
-  if (!c) return fill;
-  return { ...fill, overlay: applyOpacity(c, op) };
+  return undefined;
 }
+
+const OVERLAY_RESPONSIVE = ['opacity', 'color_stop', 'color_b_stop', 'gradient_angle'].map((k) => `background_overlay_${k}`);
+/** O aparelho muda a sobreposição (no telemóvel é muitas vezes mais suave ou mais curta). */
+const overlayOverride = (s: Settings, bp: Breakpoint) => bp !== 'desktop' && OVERLAY_RESPONSIVE.some((k) => notEmpty(get(s, k, bp)));
+
+/** Sobreposição (cor ou degradê) por cima do fundo (background_overlay_*). */
+/** Tamanho "à medida" do Elementor (ex.: 237px de largura). */
+function customBgSize(s: Settings, prefix: string, bp: Breakpoint, size: unknown): string | undefined {
+  if (size !== 'initial') return undefined;
+  const w = inherited(s, `${prefix}_bg_width`, bp) as { size?: unknown; unit?: string } | undefined;
+  return Number(w?.size) > 0 ? `${Number(w!.size)}${w!.unit ?? 'px'} auto` : undefined;
+}
+
+/** Posição "à medida" do Elementor (x e y). */
+function customBgPosition(s: Settings, prefix: string, bp: Breakpoint, pos: unknown): string | undefined {
+  if (pos !== 'initial') return undefined;
+  const at = (k: string) => {
+    const v = inherited(s, `${prefix}_${k}pos`, bp) as { size?: unknown; unit?: string } | undefined;
+    return v && v.size !== '' && v.size !== undefined ? `${Number(v.size)}${v.unit ?? 'px'}` : '0';
+  };
+  return `${at('x')} ${at('y')}`;
+}
+
+/** Imagem de sobreposição (padrão por cima do fundo, com transparência): uma camada atrás do conteúdo. */
+function overlayImageCss(id: string, s: Settings, ctx: Ctx): void {
+  if (s.background_overlay_background !== 'classic') return;
+  // (as imagens trazem "size": "", por isso a herança comum não as vê)
+  const src = ['mobile', 'tablet', 'desktop'].map((bp) => imageUrl(get(s, 'background_overlay_image', bp as Breakpoint), ctx)).find(Boolean);
+  if (!src || src.includes('[uc_local]')) return; // ficheiro interno de um plugin: não se via
+  const size = inherited(s, 'background_overlay_size', 'mobile');
+  const pos = inherited(s, 'background_overlay_position', 'mobile');
+  const repeat = inherited(s, 'background_overlay_repeat', 'mobile');
+  const op = Number((inherited(s, 'background_overlay_opacity', 'mobile') as { size?: unknown } | undefined)?.size);
+  const sel = `.inv-n-e${id}`;
+  ctx.css.push(`${sel}{isolation:isolate;position:relative}`);
+  ctx.css.push(`${sel}::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background-image:url("${src}");background-size:${customBgSize(s, 'background_overlay', 'mobile', size) ?? (typeof size === 'string' && size !== 'initial' && size ? size : 'cover')};background-position:${customBgPosition(s, 'background_overlay', 'mobile', pos) ?? (typeof pos === 'string' && pos ? pos : 'center center')};background-repeat:${typeof repeat === 'string' && repeat ? repeat : 'repeat'};opacity:${Number.isFinite(op) ? op : 0.5}}`);
+}
+
+function withOverlay(fill: Fill | undefined, s: Settings, ctx: Ctx, bp: Breakpoint = 'desktop'): Fill | undefined {
+  const kind = s.background_overlay_background;
+  if (kind !== 'gradient' && kind !== 'classic') return fill;
+  const num = (key: string, d: number) => {
+    const n = Number((inherited(s, key, bp) as { size?: number } | undefined)?.size);
+    return Number.isFinite(n) ? n : d;
+  };
+  const op = num('background_overlay_opacity', 0.5);
+  if (op <= 0) return fill;
+  const isImage = fill?.kind === 'image';
+  // fora do computador, um fundo sem imagem herda a sobreposição: só se repete se mudar
+  if (!isImage && bp !== 'desktop' && !overlayOverride(s, bp)) return fill;
+  const a = color(s, 'background_overlay_color', ctx.kit);
+  if (kind === 'gradient') {
+    const stops = [
+      { color: applyOpacity(a ?? 'transparent', op), at: num('background_overlay_color_stop', 0) },
+      { color: applyOpacity(color(s, 'background_overlay_color_b', ctx.kit) ?? 'transparent', op), at: num('background_overlay_color_b_stop', 100) },
+    ];
+    const angle = num('background_overlay_gradient_angle', 180);
+    if (isImage) return { ...fill, overlayGradient: { angle, stops } };
+    // uma cor sólida por baixo de um degradê translúcido continua a ser o que se vê
+    if (fill?.kind === 'color' && !isTransparent(fill.color) && op < 1) return fill;
+    return { kind: 'gradient', type: s.background_overlay_gradient_type === 'radial' ? 'radial' : 'linear', angle, stops };
+  }
+  if (!a || isTransparent(a)) return fill;
+  const solid = applyOpacity(a, op);
+  // sobreposição opaca: a imagem por baixo nunca se via (muitas vezes já nem existe)
+  if (isImage) return alphaOf(solid) >= 1 ? { kind: 'color', color: a } : { ...fill, overlay: solid };
+  return { kind: 'color', color: fill?.kind === 'color' ? blend(fill.color, solid) : solid };
+}
+
+const alphaOf = (c: string) => Number(c.match(/^rgba\([^)]*,\s*([\d.]+)\s*\)$/)?.[1] ?? 1);
+
+/** Cor resultante de pôr uma cor translúcida por cima de outra. */
+function blend(under: string, over: string): string {
+  const rgb = (c: string) => {
+    const hex = c.match(/^#([0-9a-f]{6})/i);
+    if (hex) { const n = parseInt(hex[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+    const m = c.match(/^rgba?\(([^)]+)\)$/);
+    return m ? m[1].split(',').slice(0, 3).map(Number) : null;
+  };
+  const u = rgb(under);
+  const o = rgb(over);
+  if (!u || !o || isTransparent(under)) return over;
+  const al = alphaOf(over);
+  const [r, g, b] = u.map((x, i) => Math.round(x * (1 - al) + o[i] * al));
+  return `rgb(${r},${g},${b})`;
+}
+
+/** Cor sem opacidade (#rrggbb00, rgba(...,0), "transparent"). */
+const isTransparent = (c: string) => /^transparent$/i.test(c) || /^#[0-9a-f]{6}00$/i.test(c) || /^rgba\([^)]*,\s*0(\.0+)?\s*\)$/i.test(c);
 
 function applyOpacity(c: string, op: number): string {
   const hex = c.match(/^#([0-9a-f]{6})([0-9a-f]{2})?$/i);
@@ -187,12 +265,19 @@ function applyOpacity(c: string, op: number): string {
   return c;
 }
 
-function border(s: Settings, prefix: string, ctx: Ctx): Style['border'] | undefined {
+/** Borda (a largura por omissão do CSS é 3px e a cor é a do texto, herdada do kit). */
+function border(s: Settings, prefix: string, ctx: Ctx, bp: Breakpoint = 'desktop'): Style['border'] | undefined {
   const style = s[`${prefix}_border`];
   if (!style || style === 'none') return undefined;
-  const w = dimensions(s[`${prefix}_width`]);
-  const width = w ? Math.max(0, ...w) : 1;
-  return { width, style: (['solid', 'dashed', 'dotted', 'double'].includes(String(style)) ? style : 'solid') as 'solid', color: color(s, `${prefix}_color`, ctx.kit) ?? '#000000' };
+  const w = dimensions(get(s, `${prefix}_width`, bp));
+  if (!w && bp !== 'desktop') return undefined;
+  const width = w ? Math.max(0, ...w) : 3;
+  return {
+    width,
+    style: (['solid', 'dashed', 'dotted', 'double'].includes(String(style)) ? style : 'solid') as 'solid',
+    color: color(s, `${prefix}_color`, ctx.kit) ?? color(ctx.kit.raw, 'body_color', ctx.kit) ?? '#000000',
+    ...(w && w.some((x) => x !== w[0]) ? { sides: w } : {}),
+  };
 }
 
 function shadow(s: Settings, key: string, _ctx?: Ctx): Style['shadow'] | undefined {
@@ -218,6 +303,7 @@ function advanced(s: Settings, ctx: Ctx, isContainer: boolean): RStyle {
       const mode = get(s, '_element_width', bp);
       if (mode === 'initial') st.width = sliderToLength(get(s, '_element_custom_width', bp)) ?? undefined;
       else if (mode === 'auto') st.width = 'auto';
+      else if (mode === 'inherit') st.width = '100%'; // "Largura total (100%)"
       const self = get(s, '_flex_align_self', bp);
       if (typeof self === 'string' && ALIGN_SELF[self]) st.alignSelf = ALIGN_SELF[self];
       if (get(s, '_flex_size', bp) === 'grow') st.grow = 1;
@@ -240,6 +326,8 @@ function advanced(s: Settings, ctx: Ctx, isContainer: boolean): RStyle {
       const op = Number((s._opacity as { size?: number } | undefined)?.size);
       if (op >= 0 && op < 1) st.opacity = op;
     }
+    const z = Number(get(s, isContainer ? 'z_index' : '_z_index', bp));
+    if (get(s, isContainer ? 'z_index' : '_z_index', bp) !== undefined && get(s, isContainer ? 'z_index' : '_z_index', bp) !== '' && Number.isFinite(z)) st.zIndex = z;
     // o Elementor esconde só no aparelho indicado; no nosso modelo o tablet e o telemóvel
     // herdam do computador, por isso grava-se o valor de cada um quando algum está escondido
     if (s.hide_desktop || s.hide_tablet || s.hide_mobile) st.hidden = !!s[`hide_${bp}`];
@@ -441,7 +529,11 @@ function containerLayout(s: Settings, ctx: Ctx, top: boolean): RStyle {
     const align = get(s, 'flex_align_items', bp);
     const wrap = get(s, 'flex_wrap', bp);
     const minH = sliderToLength(get(s, 'min_height', bp));
-    const pad = dimensions(get(s, 'padding', bp), 16, ctx.sectionWidth[bp]);
+    // padding negativo: o Elementor junta os quatro lados numa declaração, que fica inválida (= 0)
+    // em %, o valor herdado do computador recalcula-se para a largura deste aparelho
+    const padSource = BREAKPOINTS.slice(0, BREAKPOINTS.indexOf(bp) + 1).reverse().map((b) => get(s, 'padding', b) as { unit?: string } | undefined).find((v) => dimensions(v, 16, 1));
+    const padRaw = dimensions(get(s, 'padding', bp), 16, ctx.sectionWidth[bp]) ?? (padSource?.unit === '%' ? dimensions(padSource, 16, ctx.sectionWidth[bp]) : undefined);
+    const pad = padRaw?.some((v) => v < 0) ? ([0, 0, 0, 0] as Spacing) : padRaw;
     const st: Style = {
       direction: dir === 'row' || dir === 'column' || dir === 'row-reverse' || dir === 'column-reverse' ? dir : bp === 'desktop' ? 'column' : undefined,
       justify: typeof justify === 'string' ? JUSTIFY[justify] : undefined,
@@ -450,13 +542,21 @@ function containerLayout(s: Settings, ctx: Ctx, top: boolean): RStyle {
       // regra do Elementor: no telemóvel as linhas quebram (e os contentores ocupam 100%)
       // salvo indicação em contrário — é assim que os cartões lado a lado ficam empilhados
       wrap: wrap === 'wrap' ? true : wrap === 'nowrap' ? false : bp === 'mobile' ? true : undefined,
+      columns: (() => {
+        if (s.container_type !== 'grid') return undefined;
+        const n = Number((get(s, 'grid_columns_grid', bp) as { size?: unknown } | undefined)?.size);
+        if (n >= 1 && n <= 12) return Math.round(n);
+        return bp === 'mobile' ? 1 : undefined; // no telemóvel a grelha tem uma coluna por omissão
+      })(),
       minHeight: minH,
       padding: pad ?? (bp === 'desktop' ? kitPad : undefined),
     };
     if (!top) {
       const cw = s.content_width;
       const width = sliderToLength(get(s, 'width', bp));
-      st.width = width ?? (bp === 'desktop' ? '100%' : undefined);
+      // no telemóvel o Elementor põe os contentores a 100% (".e-con.e-flex { --width: 100% }"),
+      // salvo largura própria para o telemóvel
+      st.width = width ?? (bp === 'desktop' ? '100%' : bp === 'mobile' && hasWidth(s) ? '100%' : undefined);
       if (cw === 'boxed') st.maxWidth = sliderToLength(get(s, 'boxed_width', bp));
       else if (cw !== 'full') {
         // sem content_width = "boxed" (valor por omissão): o conteúdo fica numa caixa centrada
@@ -477,11 +577,22 @@ function containerLayout(s: Settings, ctx: Ctx, top: boolean): RStyle {
   });
 }
 
+/** O contentor tem largura própria no computador ou no tablet. */
+const hasWidth = (s: Settings) => ['width', 'width_tablet'].some((k) => sliderToLength(s[k]) !== undefined);
+
 function convertContainer(el: ElementorElement, parent: string | null, ctx: Ctx, sectionId: string | null): string {
   const s = el.settings ?? {};
   const top = parent === null;
-  const fill = perBp((bp) => ({ background: withOverlay(background(s, 'background', ctx, bp), s, ctx) }));
-  const look: RStyle = { desktop: { border: border(s, 'border', ctx), shadow: shadow(s, 'box_shadow_box_shadow', ctx), overflow: s.overflow === 'hidden' ? 'hidden' : undefined } };
+  const fill = perBp((bp) => {
+    let own = background(s, 'background', ctx, bp);
+    // o fundo vem do computador e só a sobreposição muda neste aparelho
+    if (!own && overlayOverride(s, bp)) own = background(s, 'background', ctx, 'desktop');
+    return { background: withOverlay(own, s, ctx, bp) };
+  });
+  const look: RStyle = mergeR(
+    { desktop: { shadow: shadow(s, 'box_shadow_box_shadow', ctx), overflow: s.overflow === 'hidden' ? 'hidden' : undefined } },
+    perBp((bp) => ({ border: border(s, 'border', ctx, bp) })),
+  );
   const style = merge(containerLayout(s, ctx, top), fill, look, advanced(s, ctx, true));
   for (const bp of BREAKPOINTS) if (style[bp]) style[bp] = Object.fromEntries(Object.entries(style[bp]!).filter(([, v]) => v !== undefined)) as Style;
 
@@ -493,6 +604,7 @@ function convertContainer(el: ElementorElement, parent: string | null, ctx: Ctx,
     style.desktop = { ...style.desktop, minHeight: style.desktop.minHeight ?? '100vh' };
     ctx.inCover = true;
   }
+  overlayImageCss(el.id, s, ctx);
   const dividers = readDividers(s, ctx);
   // contentor fixo que não é capa (ex.: barra de navegação): fica preso em cima ou em baixo
   const pct = (v: unknown) => { const sl = v as { unit?: string; size?: number | string } | undefined; return sl?.unit === '%' && sl.size !== '' ? Number(sl.size) : NaN; };
@@ -510,6 +622,8 @@ function convertContainer(el: ElementorElement, parent: string | null, ctx: Ctx,
         anchor: typeof s._element_id === 'string' && s._element_id ? s._element_id : undefined,
         ...(cover ? { cover: true } : {}),
         ...(pinned ? { pinned } : {}),
+        // efeito de deslocamento ao rolar: a barra entra quando o convidado desce
+        ...(pinned && isYes(s.motion_fx_motion_fx_scrolling) && isYes(s.motion_fx_translateY_effect) ? { pinnedReveal: true } : {}),
         ...(dividers ? { dividers } : {}),
       }, { children: [] } as Partial<Node>))
     : add(ctx, base(el, 'container', parent, style, dividers ? { dividers } : {}, { children: [] } as Partial<Node>));
@@ -575,6 +689,37 @@ function textStyle(s: Settings, ctx: Ctx, prefix: string, colorKey: string, alig
   return { ...mergeR(typo, col, shadowSt) };
 }
 
+/**
+ * Valores por omissão (kit, tema) por baixo dos do elemento. Como no CSS do Elementor, um valor do
+ * elemento num aparelho maior ganha ao do kit num menor (a regra do elemento não tem @media).
+ */
+function underlay(base: RStyle, own: RStyle): RStyle {
+  const out: RStyle = {};
+  const ownKeys = new Set<string>();
+  for (const bp of BREAKPOINTS) {
+    for (const k of Object.keys(own[bp] ?? {})) ownKeys.add(k);
+    const kept = Object.fromEntries(Object.entries(base[bp] ?? {}).filter(([k]) => !ownKeys.has(k)));
+    out[bp] = { ...kept, ...own[bp] } as Style;
+  }
+  return out;
+}
+
+/** Tipografia e cor do kit para um prefixo ("body", "h2", ...). */
+function kitText(ctx: Ctx, prefix: string): RStyle {
+  return mergeR(typography(ctx.kit.raw, `${prefix}_typography`, ctx.kit), { desktop: { color: color(ctx.kit.raw, `${prefix}_color`, ctx.kit) } });
+}
+
+/**
+ * Texto corrido do Elementor: o corpo do kit, com a entrelinha 1.5 do tema (hello-elementor) e o
+ * espaço depois de cada parágrafo do kit (paragraph_spacing).
+ */
+function kitBody(ctx: Ctx): RStyle {
+  const sp = ctx.kit.raw.paragraph_spacing as { unit?: string; size?: number | string } | undefined;
+  const em = Number(sp?.size);
+  const spacing = sp?.size !== '' && Number.isFinite(em) ? (sp?.unit === 'px' ? Math.round((em / 16) * 100) / 100 : em) : undefined;
+  return mergeR({ desktop: { lineHeight: 1.5, ...(spacing !== undefined ? { paragraphSpacing: spacing } : {}) } }, kitText(ctx, 'body'));
+}
+
 function mergeR(...parts: RStyle[]): RStyle {
   const out: RStyle = {};
   for (const p of parts) for (const bp of BREAKPOINTS) if (p[bp]) out[bp] = { ...out[bp], ...p[bp] };
@@ -613,17 +758,18 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
       const tagRaw = String(s.header_size ?? 'h2');
       const tag = (['h1', 'h2', 'h3', 'h4'].includes(tagRaw) ? tagRaw : tagRaw === 'p' || tagRaw === 'span' ? 'p' : tagRaw.startsWith('h') ? 'h4' : 'div') as 'h1';
       const title = String(s.title ?? s.ekit_heading_title ?? [s.before_text, s.highlighted_text ?? s.rotating_text, s.after_text].filter(Boolean).join(' ') ?? '');
-      return finish(base(el, 'text', parent, merge(textStyle(s, ctx, 'typography', 'title_color', 'align'), adv), { html: title.replace(/\n/g, '<br>'), tag }));
+      // .elementor-heading-title tem line-height 1; os estilos do kit para h1–h6 sobrepõem-se
+      const kitHeading = /^h[1-6]$/.test(tagRaw) ? kitText(ctx, tagRaw) : {};
+      const own = textStyle(s, ctx, 'typography', 'title_color', 'align');
+      return finish(base(el, 'text', parent, merge(underlay(mergeR({ desktop: { lineHeight: 1 } }, kitHeading), own), adv), { html: title.replace(/<br\s*\/?>\s*\r?\n/gi, '<br>').replace(/\r?\n/g, '<br>'), tag }));
     }
     case 'text-editor':
-      return finish(base(el, 'text', parent, merge(textStyle(s, ctx, 'typography', 'text_color', 'align'), adv), { html: String(s.editor ?? ''), tag: 'div' }));
-    case 'blockquote': {
-      // o texto é simples, mas as quebras de linha (<br> ou Enter) mostravam-se no convite original
-      const breaks = (v: unknown) => escapeHtml(String(v ?? '').trim()).replace(/&lt;br\s*\/?&gt;/gi, '<br>').replace(/\r?\n/g, '<br>');
-      const html = `<p><em>“${breaks(s.blockquote_content)}”</em></p>${s.author_name ? `<p>— ${breaks(s.author_name)}</p>` : ''}`;
-      return finish(base(el, 'text', parent, merge(textStyle(s, ctx, 'content_typography', 'content_text_color', 'alignment'), adv), { html, tag: 'div' }));
-    }
+      return finish(base(el, 'text', parent, merge(underlay(kitBody(ctx), textStyle(s, ctx, 'typography', 'text_color', 'align')), adv), { html: String(s.editor ?? ''), tag: 'div' }));
+    case 'blockquote':
+      return convertBlockquote(el, s, parent, ctx, adv, anim);
     case 'image': {
+      const filtro = cssFilter(s);
+      if (filtro) ctx.css.push(`.inv-n-e${el.id} img,img.inv-n-e${el.id}{filter:${filtro}}`);
       const src = imageUrl(s.image, ctx) ?? '';
       const size = imageSize(s.image, ctx);
       const st = mergeR(
@@ -636,9 +782,12 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
           radius: (() => { const r = dimensions(get(s, 'image_border_radius', bp)); return r ? (r.every((x) => x === r[0]) ? r[0] : r) : undefined; })(),
           opacity: bp === 'desktop' ? (() => { const o = Number((s.opacity as { size?: number } | undefined)?.size); return o >= 0 && o < 1 ? o : undefined; })() : undefined,
         })),
-        { desktop: { border: border(s, 'image_border', ctx) } },
+        perBp((bp) => ({ border: border(s, 'image_border', ctx, bp) })),
         adv,
       );
+      // no Elementor o invólucro ocupa a linha e a imagem fica centrada, no seu tamanho natural
+      if (!BREAKPOINTS.some((bp) => st[bp]?.width !== undefined)) st.desktop = { ...st.desktop, width: '100%', ...(size && !/\.svg/i.test(src) && st.desktop?.maxWidth === undefined ? { maxWidth: size.w } : {}) };
+      if (!BREAKPOINTS.some((bp) => st[bp]?.alignSelf)) st.desktop = { ...st.desktop, alignSelf: 'center' };
       const action = s.link_to === 'custom' ? linkAction(s.link) : undefined;
       const isFree = s._position === 'absolute' || s._position === 'fixed';
       // imagens soltas por cima do conteúdo (flores, ramos...) são decorações
@@ -669,21 +818,42 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
         wrapperPaddingAsMargin(adv),
       );
       const action = linkAction(s.link) ?? (ctx.inCover ? ({ kind: 'open' } as Action) : ({ kind: 'none' } as Action));
-      return finish(base(el, 'button', parent, merge(st), { label, action }));
+      const icon = iconSvg(s.selected_icon as ElementorIcon);
+      return finish(base(el, 'button', parent, merge(st), { label, action, ...(icon ? { icon } : {}) }));
     }
     case 'divider': {
       const look = String(s.style ?? 'solid');
-      const variant = look === 'double' ? 'double' : look === 'dotted' ? 'dots' : 'line';
+      const icon = s.look === 'line_icon' ? iconSvg(s.icon as ElementorIcon) ?? iconImageUrl(s.icon as ElementorIcon) : null;
+      const variant = icon ? 'icon' : look === 'double' ? 'double' : look === 'dotted' ? 'dots' : 'line';
+      // o espaço por cima e por baixo da linha (15px por omissão) soma-se ao padding do invólucro
+      let gap = 15;
+      let wrap: Spacing = [0, 0, 0, 0];
+      const pad = perBp((bp) => {
+        const g = sliderPx(get(s, 'gap', bp));
+        const w = adv[bp]?.padding;
+        if (g === undefined && !w && bp !== 'desktop') return undefined;
+        gap = g ?? gap;
+        wrap = w ?? wrap;
+        return { padding: [wrap[0] + gap, wrap[1], wrap[2] + gap, wrap[3]] as Spacing };
+      });
+      const advNoPad = Object.fromEntries(Object.entries(adv).map(([bp, st]) => [bp, { ...st, padding: undefined }])) as RStyle;
       const st = mergeR(
         perBp((bp) => ({
           width: sliderToLength(get(s, 'width', bp)),
-          padding: (() => { const g = sliderPx(get(s, 'gap', bp)); return g !== undefined ? ([g, 0, g, 0] as Spacing) : undefined; })(),
           alignSelf: (() => { const a = get(s, 'align', bp); return typeof a === 'string' ? ALIGN_SELF[a] : undefined; })(),
         })),
-        { desktop: { color: color(s, 'color', ctx.kit) } },
-        adv,
+        // cor por omissão do widget: #0c0d0e
+        { desktop: { color: color(s, 'color', ctx.kit) ?? '#0c0d0e' } },
+        advNoPad,
+        pad,
       );
-      return finish(base(el, 'divider', parent, merge(st), { variant }));
+      const weight = sliderPx(s.weight);
+      const iconSize = sliderPx(s.icon_size);
+      return finish(base(el, 'divider', parent, merge(st), {
+        variant,
+        ...(icon ? { icon, iconSize: iconSize ?? 20 } : {}),
+        ...(weight && weight !== 1 ? { thickness: Math.min(20, weight) } : {}),
+      }));
     }
     case 'spacer': {
       const st = mergeR(perBp((bp) => ({ height: sliderPx(get(s, 'space', bp)) })), adv);
@@ -693,12 +863,12 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
     case 'icon': {
       const icon = s.selected_icon as ElementorIcon | undefined;
       const sizeR = perBp((bp) => { const v = sliderPx(get(s, 'size', bp)); return { width: v, height: v }; });
-      const st = mergeR(sizeR, { desktop: { color: color(s, 'primary_color', ctx.kit) } }, adv);
+      const st = mergeR(sizeR, { desktop: { color: color(s, 'primary_color', ctx.kit), alignSelf: 'center' } }, adv);
       // botão de música fixo no ecrã: substituído pelo leitor de música do convite
       if (s._position === 'fixed') { bump(ctx.report.ignorados, 'icon (botão fixo de música)'); return []; }
       const img = iconImageUrl(icon);
       const px = sliderPx(s.size) ?? 50;
-      if (img) return finish(base(el, 'image', parent, merge(st), { src: img, alt: '', mask: 'none' }), { w: px, h: px });
+      if (img) return finish(base(el, 'image', parent, merge(wrapperPaddingAsMargin(st)), { src: img, alt: '', mask: 'none' }), { w: px, h: px });
       const svg = iconSvg(icon);
       if (!svg) { bump(ctx.report.ignorados, `icon (${String(icon?.value ?? 'vazio')})`); return []; }
       if (!st.desktop?.width) st.desktop = { ...st.desktop, width: px, height: px };
@@ -711,13 +881,28 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
     case 'social-icons':
     case 'elementskit-social-media': {
       const list = (s.social_icon_list as Settings[] | undefined) ?? [];
-      const box = add(ctx, base(el, 'container', parent, merge({ desktop: { direction: 'row', justify: 'center', gap: Number((s.icon_spacing as { size?: number } | undefined)?.size ?? 12), width: 'auto', padding: [0, 0, 0, 0] } }, adv), {}, { children: [] } as Partial<Node>));
-      const sizePx = sliderPx(s.icon_size) ?? 22;
-      const iconColor = color(s, 'icon_primary_color', ctx.kit) ?? color(s, 'icon_color', ctx.kit);
+      const box = add(ctx, base(el, 'container', parent, merge(
+        { desktop: { direction: 'row', justify: 'center', gap: 5, width: 'auto', padding: [0, 0, 0, 0] } },
+        perBp((bp) => ({ gap: sliderPx(get(s, 'icon_spacing', bp)) })),
+        adv,
+      ), {}, { children: [] } as Partial<Node>));
+      // a forma à volta do ícone: tamanho + padding (relativo ao tamanho do ícone), fundo e cantos
+      const custom = s.icon_color === 'custom';
+      const fg = custom ? color(s, 'icon_secondary_color', ctx.kit) ?? '#ffffff' : color(s, 'icon_primary_color', ctx.kit);
+      const bgc = custom ? color(s, 'icon_primary_color', ctx.kit) : undefined;
+      const iconStyle = perBp((bp) => {
+        const r = dimensions(get(s, 'border_radius', bp));
+        if (bp !== 'desktop' && !notEmpty(get(s, 'icon_size', bp)) && !notEmpty(get(s, 'icon_padding', bp)) && !r) return undefined;
+        const size = sliderPx(inherited(s, 'icon_size', bp)) ?? 25;
+        const raw = inherited(s, 'icon_padding', bp) as { unit?: string; size?: number | string } | undefined;
+        const pad = raw && raw.size !== undefined ? (raw.unit === 'px' ? Number(raw.size) : Number(raw.size) * size) : 0.5 * size;
+        const total = Math.round(size + pad * 2);
+        return { width: total, height: total, padding: [pad, pad, pad, pad] as Spacing, ...(r ? { radius: r[0] } : {}) };
+      });
       list.forEach((item, i) => {
         const svg = iconSvg(item.social_icon as ElementorIcon);
         if (!svg) return;
-        const n = add(ctx, base({ ...el, id: `${el.id}-${i}` }, 'icon', box.id, { desktop: { width: sizePx, height: sizePx, ...(iconColor ? { color: iconColor } : {}) } }, { svg, ...(linkAction(item.link) ? { action: linkAction(item.link) } : {}) }));
+        const n = add(ctx, base({ ...el, id: `${el.id}-${i}` }, 'icon', box.id, merge(iconStyle, { desktop: { ...(fg ? { color: fg } : {}), ...(bgc ? { background: { kind: 'color', color: bgc } as Fill } : {}) } }), { svg, ...(linkAction(item.link) ? { action: linkAction(item.link) } : {}) }));
         (box as NodeOf<'container'>).children.push(n.id);
       });
       return [box.id];
@@ -730,6 +915,7 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
         adv,
       );
       const boxed = !!(s.box_background_color || s.box_border_border);
+      ctx.css.push(countdownCss(el.id, s, ctx));
       const labels = s.show_labels === '' ? { days: '', hours: '', minutes: '', seconds: '' } : {
         days: String(s.label_days || 'Dias'), hours: String(s.label_hours || 'Horas'), minutes: String(s.label_minutes || 'Minutos'), seconds: String(s.label_seconds || 'Segundos'),
       };
@@ -765,7 +951,7 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
       // widget Lottie deixado vazio no Elementor aponta para a imagem de exemplo do plugin
       if (!original || /\/elementor\/assets\/images\/placeholder\.png$/.test(original)) { bump(ctx.report.ignorados, 'lottie (sem ficheiro)'); return []; }
       const src = ctx.assetMap[original] ?? original;
-      const st = mergeR(perBp((bp) => ({ width: sliderToLength(get(s, 'width', bp)) })), { desktop: { aspectRatio: '1 / 1' } }, adv);
+      const st = mergeR(perBp((bp) => ({ width: sliderToLength(get(s, 'width', bp)) })), { desktop: { aspectRatio: '1 / 1', alignSelf: 'center' } }, adv);
       if (!st.desktop?.width) st.desktop = { ...st.desktop, width: 120 };
       const w = sliderPx(s.width) ?? 120;
       return finish(base(el, 'lottie', parent, merge(st), { src, loop: s.loop !== '', speed: 1 }), { w, h: w });
@@ -774,8 +960,10 @@ function convertWidget(el: ElementorElement, s: Settings, parent: string, ctx: C
     case 'formidable':
     case 'form': {
       // o formulário do convite antigo era o das felicitações: passa a ser o bloco nativo
+      ctx.css.push(guestbookCss(el.id, s, ctx));
       return finish(base(el, 'guestbook', parent, merge({ desktop: { width: '100%', maxWidth: 560 } }, adv), {
-        title: '', buttonLabel: 'Enviar felicitação', showMessages: true,
+        title: '', buttonLabel: 'Enviar', showMessages: true,
+        nameLabel: 'Digite o seu nome e apelido *', messageLabel: 'Por favor, digite uma mensagem de felicitação aos noivos. *', namePlaceholder: 'Ex.: António João',
       }));
     }
     case 'eael-post-grid':
@@ -823,6 +1011,20 @@ export function hasDesignCss(css: string): boolean {
   return /\{[^}]*:[^}]*\}/.test(rest);
 }
 
+/** A cor só conta com o tipo de borda definido; sem ele o Elementor usa a sua borda cinzenta. */
+const accordionBorder = (s: Settings, ctx: Ctx): string =>
+  (s.accordion_border_normal_border ? color(s, 'accordion_border_normal_color', ctx.kit) : undefined) ?? '#D5D8DC';
+
+/** Filtro de imagem do Elementor (brilho, contraste, saturação, desfoque, matiz). */
+function cssFilter(s: Settings): string | undefined {
+  if (s.css_filters_css_filter !== 'custom') return undefined;
+  const v = (key: string, def: number) => {
+    const n = Number((s[`css_filters_${key}`] as { size?: unknown } | undefined)?.size);
+    return Number.isFinite(n) ? n : def;
+  };
+  return `brightness(${v('brightness', 100)}%) contrast(${v('contrast', 100)}%) saturate(${v('saturate', 100)}%) blur(${v('blur', 0)}px) hue-rotate(${v('hue', 0)}deg)`;
+}
+
 /** Só tem a lista de felicitações (eael-post-grid), sem mais nada. */
 const onlyGuestbookList = (el: ElementorElement): boolean =>
   el.widgetType === 'eael-post-grid' ||
@@ -836,17 +1038,37 @@ function convertAccordion(el: ElementorElement, s: Settings, parent: string, ctx
   const titles = ((s.items as { item_title?: string }[] | undefined) ?? []).map((it) => String(it.item_title ?? '').trim());
   const items = (el.elements ?? []).map((child, i) => ({ child, title: titles[i] || `Item ${i + 1}` }))
     .filter(({ child }) => (child.elements ?? []).length > 0 && !onlyGuestbookList(child));
-  if (items.length === 0) { bump(ctx.report.ignorados, 'nested-accordion (só com a lista de felicitações)'); return []; }
+  if (items.length === 0) {
+    bump(ctx.report.ignorados, 'nested-accordion (só com a lista de felicitações)');
+    const radius = dimensions(inherited(s, 'accordion_border_radius', 'mobile'))?.[0];
+    const fill = background(s, 'accordion_background_normal', ctx, 'desktop');
+    // o botão "Ver felicitações" fica no sítio do acordeão (o formulário é outro bloco)
+    ctx.css.push(`.inv-n-e${el.id} .inv-guestbook-ver{${[
+      `color:${color(s, 'normal_title_color', ctx.kit) ?? 'inherit'}`,
+      fill?.kind === 'color' ? `background:${fill.color}` : 'background:transparent',
+      radius !== undefined ? `border-radius:${radius}px` : '',
+      `border:1px solid ${accordionBorder(s, ctx)}`,
+      typographyCss(typography(s, 'title_typography', ctx.kit).desktop),
+    ].filter(Boolean).join(';')}}`);
+    return [add(ctx, base(el, 'guestbook', parent, merge({ desktop: { width: '100%' } }, adv), {
+      title: '', buttonLabel: '', showMessages: true, mode: 'messages',
+      messagesToggle: titles[0] || 'Ver felicitações',
+      messagesToggleIcon: iconSvg(s.accordion_item_title_icon as ElementorIcon) ?? undefined,
+    })).id];
+  }
 
   const icon = String((s.accordion_item_title_icon as { value?: string } | undefined)?.value ?? '');
-  const radius = dimensions(s.accordion_border_radius)?.[0];
+  const radius = dimensions(inherited(s, 'accordion_border_radius', 'mobile'))?.[0];
   const accordion: Accordion = {
     titles: items.map((it) => it.title),
     open: s.default_state === 'all_collapsed' ? 'none' : 'first',
     icon: /plus/.test(icon) ? 'plus' : 'chevron',
+    ...(icon && !/plus|chevron|angle|caret/.test(icon) ? { leadIcon: iconSvg({ value: icon }) ?? undefined } : {}),
+    ...(['center'].includes(String(inherited(s, 'accordion_item_title_position_horizontal', 'mobile'))) ? { centered: true } : {}),
+    ...(inherited(s, 'accordion_item_title_icon_position', 'mobile') === 'end' ? { leadIconEnd: true } : {}),
     headerColor: color(s, 'normal_title_color', ctx.kit),
     headerFill: background(s, 'accordion_background_normal', ctx, 'desktop'),
-    borderColor: color(s, 'accordion_border_normal_color', ctx.kit),
+    borderColor: accordionBorder(s, ctx),
     ...(radius !== undefined ? { radius: Math.min(60, Math.max(0, radius)) } : {}),
   };
   const st = mergeR({ desktop: { direction: 'column', gap: 10, width: '100%', padding: [0, 0, 0, 0] } }, typography(s, 'title_typography', ctx.kit), adv);
@@ -960,6 +1182,137 @@ function convertBox(el: ElementorElement, s: Settings, parent: string, ctx: Ctx,
   return [box.id];
 }
 
+/** Estilo escrito por extenso (a tipografia de um prefixo do Elementor). */
+function typographyCss(st: Style | undefined): string {
+  return [
+    st?.fontFamily && `font-family:'${st.fontFamily}',sans-serif`,
+    st?.fontSize && `font-size:${st.fontSize}px`,
+    st?.fontWeight && `font-weight:${st.fontWeight}`,
+    st?.fontStyle && `font-style:${st.fontStyle}`,
+    st?.lineHeight && `line-height:${st.lineHeight}`,
+    st?.letterSpacing !== undefined && `letter-spacing:${st.letterSpacing}px`,
+    st?.textTransform && `text-transform:${st.textTransform}`,
+  ].filter(Boolean).join(';');
+}
+
+/** Formulário de felicitações como no original: rótulos, campos e botão com as cores do widget. */
+function guestbookCss(id: string, s: Settings, ctx: Ctx): string {
+  const sel = `.inv-n-e${id}`;
+  const label = color(s, 'text_color_label', ctx.kit);
+  const b = border(s, 'field_border', ctx);
+  const fieldBg = color(s, 'field_bg_color', ctx.kit);
+  const fieldText = color(s, 'field_text_color', ctx.kit);
+  const btnBg = color(s, 'button_bg_color_normal', ctx.kit) ?? '#000000';
+  const btnFg = color(s, 'button_text_color_normal', ctx.kit) ?? '#ffffff';
+  const r = dimensions(s.button_border_radius);
+  return [
+    `${sel} .inv-guestbook-form{gap:6px;margin:0 0 16px}`,
+    `${sel} .inv-guestbook-label{${[label && `color:${label}`, typographyCss({ ...typography(s, 'typography_label', ctx.kit).desktop, lineHeight: undefined })].filter(Boolean).join(';')}}`,
+    `${sel} .inv-guestbook-form input,${sel} .inv-guestbook-form textarea{border-radius:0;margin-bottom:8px;${[
+      b ? `border:${b.width}px ${b.style} ${b.color}` : '', fieldBg && `background:${fieldBg}`, fieldText && `color:${fieldText}`, typographyCss(typography(s, 'field_typography', ctx.kit).desktop),
+    ].filter(Boolean).join(';')}}`,
+    `${sel} .inv-guestbook-form .inv-rsvp-btn{align-self:stretch;border:0;background:${btnBg};color:${btnFg};border-radius:${r ? `${r[0]}px` : '0'};${typographyCss(typography(s, 'button_typography', ctx.kit).desktop)}}`,
+  ].join('\n');
+}
+
+/** Caixas da contagem como no Elementor: a largura repartida, fundo, borda e etiquetas próprias. */
+function countdownCss(id: string, s: Settings, ctx: Ctx): string {
+  const sel = `.inv-n-e${id}`;
+  const box = (bp: Breakpoint) => {
+    const b = border(s, 'box_border', ctx, bp);
+    const pad = dimensions(get(s, 'box_padding', bp));
+    const r = dimensions(get(s, 'box_border_radius', bp));
+    return [
+      b && (b.width ? `border:${b.width}px ${b.style} ${b.color}` : 'border:0'),
+      pad && `padding:${pad.map((v) => `${v}px`).join(' ')}`,
+      r && `border-radius:${r.map((v) => `${v}px`).join(' ')}`,
+    ].filter(Boolean).join(';');
+  };
+  const label = typography(s, 'label_typography', ctx.kit);
+  const labelCss = (st: Style | undefined) => [
+    st?.fontFamily && `font-family:'${st.fontFamily}',sans-serif`,
+    st?.fontSize && `font-size:${st.fontSize}px`,
+    st?.fontWeight && `font-weight:${st.fontWeight}`,
+    st?.letterSpacing !== undefined && `letter-spacing:${st.letterSpacing}px`,
+    st?.textTransform && `text-transform:${st.textTransform}`,
+  ].filter(Boolean).join(';');
+  const bg = color(s, 'box_background_color', ctx.kit);
+  const rules = [
+    `${sel} .inv-countdown-unit{flex:1 1 0;min-width:0;max-width:none;padding:20px 0;border:0;border-radius:0;background:${bg ?? 'transparent'};${box('desktop')}}`,
+    `${sel} .inv-countdown-label{font-size:.4em;letter-spacing:0;text-transform:none;opacity:1;margin-top:0;line-height:1.5;color:${color(s, 'label_color', ctx.kit) ?? 'inherit'};${labelCss(label.desktop)}}`,
+  ];
+  const mobile = [box('mobile') && `${sel} .inv-countdown-unit{${box('mobile')}}`, labelCss(label.mobile) && `${sel} .inv-countdown-label{${labelCss(label.mobile)}}`].filter(Boolean).join('');
+  if (mobile) rules.push(`@container inv (max-width:767px){${mobile}}`);
+  return rules.join('\n');
+}
+
+/**
+ * Citação do Elementor → contentor com as aspas (estilo "quotation"), o texto e o autor, com as
+ * medidas do widget: aspas de 100px em Times, texto a content_gap das aspas, autor a negrito.
+ */
+function convertBlockquote(el: ElementorElement, s: Settings, parent: string, ctx: Ctx, adv: RStyle, anim?: Animation): string[] {
+  const skin = String(s.blockquote_skin ?? 'border');
+  const align = textAlign(s, 'alignment', 'desktop') ?? 'left';
+  const boxed = skin === 'boxed' ? { background: { kind: 'color', color: color(s, 'background_color', ctx.kit) ?? '#f9fafa' } as Fill, padding: [30, 30, 30, 30] as Spacing } : {};
+  const bordered = skin === 'border' ? { border: { width: 7, style: 'solid' as const, color: color(s, 'border_color', ctx.kit) ?? '#f9fafa' }, padding: [0, 0, 0, 20] as Spacing } : {};
+  const box = add(ctx, base(el, 'container', parent, merge(
+    { desktop: { direction: 'column', gap: 0, padding: [0, 0, 0, 0], width: '100%', align: align === 'center' ? 'center' : align === 'right' ? 'end' : 'start', ...boxed, ...bordered } },
+    // o padding do separador Avançado é do invólucro: no contentor é o interior
+    adv,
+  ), {}, { children: [] } as Partial<Node>));
+  if (anim) box.animation = anim;
+  const kids = (box as NodeOf<'container'>).children;
+  const child = (suffix: string, html: string, style: RStyle) =>
+    kids.push(add(ctx, base({ ...el, id: `${el.id}-${suffix}` }, 'text', box.id, merge(style), { html, tag: 'p' })).id);
+  // o texto é simples, mas as quebras de linha (<br> ou Enter) mostravam-se no convite original
+  const breaks = (v: unknown) => escapeHtml(String(v ?? '').trim()).replace(/&lt;br\s*\/?\??&gt;/gi, '<br>').replace(/\r?\n/g, '');
+  if (skin === 'quotation') {
+    child('q', '“', { desktop: { fontFamily: 'Times New Roman', fontSize: 100, fontWeight: 900, lineHeight: 1, height: 60, color: color(s, 'quote_text_color', ctx.kit) ?? '#f9fafa', textAlign: align } });
+  }
+  const gap = sliderPx(s.content_gap) ?? (skin === 'quotation' ? 15 : 0);
+  child('c', breaks(s.blockquote_content), mergeR(
+    { desktop: { color: '#3f444b', lineHeight: 1.5, textAlign: align, margin: [gap, 0, 0, 0], width: '100%' } },
+    textStyle(s, ctx, 'content_typography', 'content_text_color', 'alignment'),
+  ));
+  if (s.author_name) {
+    child('a', breaks(s.author_name), mergeR(
+      { desktop: { fontWeight: 700, lineHeight: 1.5, textAlign: align, margin: [12, 0, 0, 0], width: '100%' } },
+      textStyle(s, ctx, 'author_typography', 'author_text_color', 'alignment'),
+    ));
+  }
+  return [box.id];
+}
+
+/** Estilo de uma parte do bloco de boas-vindas (#guestName, #guestNameWelcome), para o texto. */
+function guestCss(html: string, id: string): string {
+  const rule = html.match(new RegExp(`#${id}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  const prop = (name: string) => rule.match(new RegExp(`(?:^|[;\\s])${name}\\s*:\\s*([^;]+)`))?.[1]?.trim();
+  const family = prop('font-family')?.split(',')[0].replace(/['"]/g, '').replace(/\b\w/g, (c) => c.toUpperCase());
+  return [
+    family && `font-family:${family}`,
+    prop('font-size') && `font-size:${prop('font-size')}`,
+    prop('font-weight') && `font-weight:${prop('font-weight')}`,
+    prop('color') && `color:${prop('color')}`,
+  ].filter(Boolean).join(';');
+}
+
+/** Aparência do bloco de confirmação da Limïntso, com as cores lidas do próprio HTML. */
+export function rsvpCss(sel: string, html: string): string {
+  const css = html.match(/<style[\s\S]*?<\/style>/i)?.[0] ?? '';
+  const prop = (cls: string, name: string, d: string) =>
+    css.match(new RegExp(`\\.${cls}\\s*\\{[^}]*?(?:^|[;\\s{])${name}\\s*:\\s*([^;}!]+)`))?.[1]?.trim() ?? d;
+  return [
+    `${sel} .inv-rsvp-title{font-family:'Josefin Sans',sans-serif;font-size:20px;font-weight:700;color:${prop('guest-name', 'color', '#000000')};margin-bottom:20px}`,
+    `${sel} .inv-rsvp-title:empty{display:none}`,
+    `${sel} .inv-rsvp-sub{font-family:'Josefin Sans',sans-serif;font-size:17px;color:${prop('guest-instruction', 'color', '#000000')};opacity:1;margin:20px 0 0}`,
+    `${sel} .inv-rsvp-done{font-family:'Josefin Sans',sans-serif;font-size:17px;color:${prop('guest-instruction', 'color', '#000000')}}`,
+    `${sel} .inv-rsvp-actions{flex-direction:column;gap:10px;margin:20px 0}`,
+    `${sel} .inv-rsvp-btn{font-family:'Quicksand',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;line-height:1.2;color:#FFFFFF;border:0;border-radius:5px;padding:20px 0;width:95%;margin:auto}`,
+    `${sel} .inv-rsvp-btn.primary{background:${prop('confirm-button', 'background', '#E9BE5D')}}`,
+    `${sel} .inv-rsvp-btn:not(.primary){background:${prop('reject-button', 'background', '#000000')}}`,
+  ].join('\n');
+}
+
 /** Widget HTML: só a música e SVGs passam; scripts e estilos ficam de fora. */
 function convertHtml(el: ElementorElement, s: Settings, parent: string, ctx: Ctx, adv: RStyle): string[] {
   const html = String(s.html ?? '');
@@ -985,13 +1338,23 @@ function convertHtml(el: ElementorElement, s: Settings, parent: string, ctx: Ctx
   // "Bem-vindo/a <nome do convidado>" preenchido por script a partir do token → variável nativa
   if (/guestName|verificar-convite/i.test(html) && !/confirmar-presenca/i.test(html)) {
     const welcome = html.match(/<p[^>]*guestNameWelcome[^>]*>([^<]*)</i)?.[1]?.trim() || 'Bem-vindo/a';
-    const n = base(el, 'text', parent, merge({ desktop: { textAlign: 'center', color: '#ffffff', fontSize: 20, lineHeight: 1.4 } }, adv), { html: `${escapeHtml(welcome)}<br><strong>{{convidado.nome}}</strong>`, tag: 'p' });
+    // o CSS do próprio bloco: o nome é um h2, por isso herda do kit as maiúsculas e o espaçamento
+    const kitH2 = ctx.kit.raw.h2_typography_text_transform === 'uppercase' ? 'text-transform:uppercase;letter-spacing:0.6px;' : '';
+    const n = base(el, 'text', parent, merge({ desktop: { textAlign: 'center', color: '#ffffff', fontSize: 20, lineHeight: 1.5, paragraphSpacing: 1.2 } }, adv), {
+      html: `<p style="${guestCss(html, 'guestNameWelcome')}">${escapeHtml(welcome)}</p><p style="${kitH2}line-height:1.2;${guestCss(html, 'guestName')}">{{convidado.nome}}</p>`,
+      tag: 'div',
+    });
     add(ctx, n);
     bump(ctx.report.convertidos, 'html (nome do convidado)');
     return [n.id];
   }
   if (/confirm|presen|rsvp/i.test(html)) {
-    const n = base(el, 'rsvp', parent, merge({ desktop: { width: '100%', maxWidth: 520 } }, adv), { variant: 'card', title: 'Confirme a sua presença' });
+    // o bloco da Limïntso: o nome do convidado por cima e os dois botões, um por baixo do outro
+    const block = /guest-name/.test(html);
+    const n = base(el, 'rsvp', parent, merge({ desktop: { width: '100%', maxWidth: 520 } }, adv), block
+      ? { variant: 'inline', title: '{{convidado.nome}}' }
+      : { variant: 'card', title: 'Confirme a sua presença' });
+    if (block) ctx.css.push(rsvpCss(`.inv-n-${n.id}`, html));
     add(ctx, n);
     bump(ctx.report.convertidos, 'html (confirmação de presença)');
     return [n.id];
@@ -1086,7 +1449,18 @@ export function convertElementorPage(post: WpPost, wp: WordPressData, opts: Conv
     if ((el.settings ?? {}).position === 'fixed') {
       const id = convertContainer(el, null, ctx, null);
       const sec = ctx.nodes[id] as NodeOf<'section'>;
-      if (!sec.props.cover && sec.children.length === 0) { delete ctx.nodes[id]; bump(ctx.report.ignorados, 'contentor fixo (música)'); continue; }
+      // só com um ícone (o botão de "play" do convite antigo): o leitor do convite substitui-o
+      const leaves: string[] = [];
+      const visit = (nid: string) => { const n = ctx.nodes[nid]; if (n?.type === 'section' || n?.type === 'container') n.children.forEach(visit); else leaves.push(nid); };
+      visit(id);
+      const leaf = ctx.nodes[leaves[0]];
+      const onlyIcon = leaves.length === 1 && (leaf.type === 'icon' || (leaf.type === 'image' && /\.svg/i.test(leaf.props.src)));
+      if (!sec.props.cover && (sec.children.length === 0 || onlyIcon)) {
+        const drop = (nid: string) => { const n = ctx.nodes[nid]; if (n?.type === 'section' || n?.type === 'container') n.children.forEach(drop); delete ctx.nodes[nid]; };
+        drop(id);
+        bump(ctx.report.ignorados, 'contentor fixo (música)');
+        continue;
+      }
       root.push(classesAndCss(el, id, ctx));
       continue;
     }
@@ -1121,7 +1495,7 @@ export function convertElementorPage(post: WpPost, wp: WordPressData, opts: Conv
   // convites "só para telemóvel": no Elementor tudo estava escondido no computador menos o QR
   // code. O bloqueio no computador (nativo) já mostra o QR ao convidado; o conteúdo passa a
   // aparecer no computador, para se poder editar e para o convite funcionar sem bloqueio.
-  if (ctx.desktopLock && finalRoot.length && finalRoot.every((id) => ctx.nodes[id].style.desktop.hidden)) {
+  if (ctx.desktopLock && finalRoot.length && finalRoot.some((id) => ctx.nodes[id].style.desktop.hidden)) {
     for (const n of Object.values(ctx.nodes)) {
       const { desktop, tablet, mobile } = n.style;
       if (desktop.hidden && (tablet?.hidden === false || mobile?.hidden === false)) {
@@ -1131,6 +1505,12 @@ export function convertElementorPage(post: WpPost, wp: WordPressData, opts: Conv
       }
     }
     bump(report.ignorados, 'escondido no computador (só telemóvel): passa a aparecer');
+  }
+
+  // com um bloco só para as mensagens, o formulário deixa de as mostrar
+  const livros = Object.values(ctx.nodes).filter((n): n is NodeOf<'guestbook'> => n.type === 'guestbook');
+  if (livros.some((n) => n.props.mode === 'messages')) {
+    for (const n of livros) if (n.props.mode !== 'messages') n.props.showMessages = false;
   }
 
   const theme = deriveTheme(ctx.nodes, kit);

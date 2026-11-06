@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { Action } from '../../documento/schema';
 import { Row, Select, TextField, Toggle } from './controls';
 import { useEditor } from '../state/store';
@@ -15,7 +16,10 @@ const KINDS: { value: Action['kind']; label: string }[] = [
 ];
 
 export function ActionField({ value, onChange }: { value: Action | undefined; onChange: (a: Action) => void }) {
-  const sections = useEditor((s) => s.doc.root.map((id) => s.doc.nodes[id]).filter(Boolean));
+  // o seletor devolve referências da store (um array novo em cada leitura faria o React repetir o render sem fim)
+  const root = useEditor((s) => s.doc.root);
+  const nodes = useEditor((s) => s.doc.nodes);
+  const sections = useMemo(() => root.map((id) => nodes[id]).filter(Boolean), [root, nodes]);
   const a = value ?? { kind: 'none' as const };
   return (
     <>

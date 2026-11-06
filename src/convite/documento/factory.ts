@@ -22,6 +22,7 @@ type Init<T extends NodeType> = Partial<Omit<NodeOf<T>, 'type' | 'props'>> & { p
 const DEFAULT_PROPS: { [T in NodeType]: NodeOf<T>['props'] } = {
   section: { contentWidth: 'boxed' },
   container: {},
+  calendar: {},
   text: { html: 'Escreva aqui o seu texto', tag: 'p' },
   image: { src: '', alt: '', mask: 'none' },
   decoration: {},

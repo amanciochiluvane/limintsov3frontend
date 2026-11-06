@@ -9,7 +9,7 @@ const pascal = (s: string) => s.split('-').filter(Boolean).map((p) => p[0].toUpp
 
 /** Ícones do ElementsKit ("icon icon-email1") → equivalente no Font Awesome. */
 const EKIT: Record<string, string> = {
-  email1: 'FaRegEnvelope', envelope: 'FaRegEnvelope', envelope1: 'FaRegEnvelope', envelope2: 'FaEnvelope', 'heart-shape-outline': 'FaRegHeart', heart: 'FaHeart',
+  email1: 'FaRegEnvelopeOpen', dollar: 'FaDollarSign', envelope: 'FaRegEnvelope', envelope1: 'FaRegEnvelope', envelope2: 'FaEnvelope', 'heart-shape-outline': 'FaRegHeart', heart: 'FaHeart',
   tshirt: 'FaTshirt', gift: 'FaGift', edit1: 'FaRegEdit', edit: 'FaRegEdit', comment2: 'FaRegComment', comment: 'FaRegComment', 'message-1': 'FaRegCommentDots',
   rings: 'FaRing', 'right-mark': 'FaCheck', 'photo-camera': 'FaCamera', camera: 'FaCamera', 'down-arrow1': 'FaArrowDown', 'down-arrow': 'FaArrowDown',
   phone: 'FaPhoneAlt', 'phone-call': 'FaPhoneAlt', location: 'FaMapMarkerAlt', 'map-marker': 'FaMapMarkerAlt', calendar: 'FaRegCalendarAlt', clock: 'FaRegClock',

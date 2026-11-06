@@ -5,7 +5,7 @@
 const ALLOWED_TAGS = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'SPAN', 'A', 'SUB', 'SUP', 'UL', 'OL', 'LI']);
 const ALLOWED_STYLE = new Set([
   'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing',
-  'text-decoration', 'text-transform', 'background-color', 'line-height',
+  'text-decoration', 'text-transform', 'background-color', 'line-height', 'text-align',
 ]);
 const SAFE_URL = /^(https?:|mailto:|tel:|#|\/)/i;
 

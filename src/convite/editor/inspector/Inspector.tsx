@@ -74,16 +74,6 @@ function PageSettings({ onClose }: { onClose?: () => void }) {
         <Group title="Fundo da página">
           <FillField value={page.background} onChange={(background) => setPage(store.getState().ydoc, { ...page, background: background ?? { kind: 'none' } })} onPickImage={pick} />
         </Group>
-        <Group title="Conteúdo">
-          <Row label="Largura máx."><NumberField value={page.contentWidth} min={320} max={1920} unit="px" onChange={(v) => setPage(store.getState().ydoc, { ...page, contentWidth: v ?? 1100 })} /></Row>
-          <div className="ed-hint">Largura do conteúdo centrado das secções no computador.</div>
-        </Group>
-        <Group title="Bloqueio no computador">
-          <Row label="Bloquear">
-            <Toggle value={!!page.desktopLock} onChange={(on) => setPage(store.getState().ydoc, { ...page, desktopLock: on || undefined })} />
-          </Row>
-          <div className="ed-hint">Num computador, o convidado vê um código QR para abrir o convite no telemóvel (onde o convite foi pensado para ser visto). Telemóveis e tablets veem o convite normalmente.</div>
-        </Group>
         <OpeningSettings />
         <MusicSettings />
         <CustomCssSettings />

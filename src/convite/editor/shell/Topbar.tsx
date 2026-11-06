@@ -2,9 +2,8 @@
 // pré-visualizar e publicar.
 import { useState, type ReactNode } from 'react';
 import {
-  LuChevronLeft, LuCloud, LuCloudOff, LuEye, LuHistory, LuMinus, LuMonitor, LuPlus, LuRedo2, LuSmartphone, LuTablet, LuUndo2,
+  LuChevronLeft, LuCloud, LuCloudOff, LuEye, LuHistory, LuMinus, LuPlus, LuRedo2, LuUndo2,
 } from 'react-icons/lu';
-import type { Breakpoint } from '../../documento/schema';
 import { setMeta } from '../state/ops';
 import { useEditor, useEditorStore, type SaveStatus } from '../state/store';
 
@@ -39,19 +38,12 @@ function Peers() {
 export function Topbar({ onBack, primaryAction, onVersions, extra }: TopbarProps) {
   const store = useEditorStore();
   const title = useEditor((s) => s.doc.meta.title);
-  const bp = useEditor((s) => s.breakpoint);
   const zoom = useEditor((s) => s.zoom);
   const canUndo = useEditor((s) => s.canUndo);
   const canRedo = useEditor((s) => s.canRedo);
   const status = useEditor((s) => s.saveStatus);
   const [draft, setDraft] = useState<string | null>(null);
   const st = () => store.getState();
-
-  const devices: { bp: Breakpoint; icon: ReactNode; label: string }[] = [
-    { bp: 'desktop', icon: <LuMonitor size={16} />, label: 'Computador' },
-    { bp: 'tablet', icon: <LuTablet size={16} />, label: 'Tablet' },
-    { bp: 'mobile', icon: <LuSmartphone size={16} />, label: 'Telemóvel' },
-  ];
 
   return (
     <header className="ed-top">
@@ -78,15 +70,7 @@ export function Topbar({ onBack, primaryAction, onVersions, extra }: TopbarProps
         <Peers />
       </div>
 
-      <div className="ed-top-center">
-        <div className="ed-seg" role="radiogroup" aria-label="Aparelho">
-          {devices.map((d) => (
-            <button key={d.bp} className={bp === d.bp ? 'on' : ''} onClick={() => st().setBreakpoint(d.bp)} title={d.label} role="radio" aria-checked={bp === d.bp}>
-              {d.icon}<span className="ed-hide-narrow">{d.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <div className="ed-top-center" />
 
       <div className="ed-top-right">
         <button className="ed-icon-btn ed-hide-xs" disabled={!canUndo} onClick={() => st().undo()} title="Desfazer (Ctrl+Z)"><LuUndo2 size={17} /></button>

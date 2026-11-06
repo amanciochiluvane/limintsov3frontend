@@ -52,6 +52,8 @@ export const VARIABLES: VariableDef[] = [
   { key: 'evento.diaNum', label: 'Dia (2 dígitos)', sample: '12' },
   { key: 'evento.mesNum', label: 'Mês (2 dígitos)', sample: '12' },
   { key: 'evento.diaSemana', label: 'Dia da semana', sample: 'sábado' },
+  { key: 'evento.diaSemanaTitulo', label: 'Dia da semana (com maiúscula)', sample: 'Sábado' },
+  { key: 'evento.dataTitulo', label: 'Data (mês com maiúscula)', sample: '12 de Dezembro de 2026' },
   { key: 'evento.hora', label: 'Hora', sample: '15:00' },
   { key: 'evento.local', label: 'Local', sample: 'Quinta das Flores, Maputo' },
   { key: 'evento.organizacao', label: 'Organização', sample: 'Família Silva' },
@@ -105,6 +107,8 @@ export function variableValue(key: string, ctx: InviteContext): string | null {
     case 'evento.mes': return parts?.mes ?? null;
     case 'evento.ano': return parts?.ano ?? null;
     case 'evento.diaSemana': return parts?.diaSemana ?? null;
+    case 'evento.diaSemanaTitulo': return parts ? parts.diaSemana.charAt(0).toUpperCase() + parts.diaSemana.slice(1) : null;
+    case 'evento.dataTitulo': return parts ? parts.data.replace(parts.mes, parts.mes.charAt(0).toUpperCase() + parts.mes.slice(1)) : null;
     case 'evento.diaNum': return parts?.diaNum ?? null;
     case 'evento.mesNum': return parts?.mesNum ?? null;
     case 'evento.hora': return ev.hora ? ev.hora.slice(0, 5) : null;

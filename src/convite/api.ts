@@ -7,6 +7,11 @@ const api = axios.create({
   baseURL: `${import.meta.env.VITE_APP_BACKEND_URL}/api/convites`,
   withCredentials: true,
 });
+// nas páginas do admin usa a sessão de admin, mesmo que o browser também tenha a de um cliente
+api.interceptors.request.use((config) => {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) config.headers.set('X-Sessao', 'admin');
+  return config;
+});
 
 export interface EventoContexto {
   id: number;

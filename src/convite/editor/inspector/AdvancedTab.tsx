@@ -1,15 +1,12 @@
 // Separador "Avançado": posição livre/fluxo, frame, ordem, animação e visibilidade.
-import { LuArrowDownToLine, LuArrowUpToLine, LuChevronDown, LuChevronUp, LuFlipHorizontal2, LuFlipVertical2, LuMonitor, LuSmartphone, LuTablet } from 'react-icons/lu';
-import type { Animation, Breakpoint, Frame, Node } from '../../documento/schema';
-import { BREAKPOINTS } from '../../documento/schema';
-import { resolveFrame } from '../../documento/responsive';
+import { LuArrowDownToLine, LuArrowUpToLine, LuChevronDown, LuChevronUp, LuFlipHorizontal2, LuFlipVertical2 } from 'react-icons/lu';
+import type { Animation, Frame, Node } from '../../documento/schema';
+import { resolveFrame, resolveStyle } from '../../documento/responsive';
 import { measureNode } from '../canvas/geometry';
-import { reorderZ, resetFrameOverride, sectionOf, setFrame, setNodeField, setPositionMode, setStyle } from '../state/ops';
+import { reorderZ, sectionOf, setFrame, setNodeField, setPositionMode, setStyle } from '../state/ops';
 import { useEditor, useEditorStore } from '../state/store';
-import { BpFlag, Group, NumberField, Row, Segmented, Select, TextField, Toggle, useStyleField } from './controls';
+import { Group, NumberField, Row, Segmented, Select, TextField, Toggle, useStyleField } from './controls';
 
-const BP_LABEL: Record<Breakpoint, string> = { desktop: 'Computador', tablet: 'Tablet', mobile: 'Telemóvel' };
-const BP_ICON = { desktop: <LuMonitor size={13} />, tablet: <LuTablet size={13} />, mobile: <LuSmartphone size={13} /> };
 
 export function AdvancedTab({ node }: { node: Node }) {
   const store = useEditorStore();
@@ -36,7 +33,6 @@ function PositionGroup({ node }: { node: Node }) {
   const bp = useEditor((s) => s.breakpoint);
   const free = node.position === 'free' && node.frame;
   const f = free ? resolveFrame(node.frame!, bp) : null;
-  const overridden = !!(free && bp !== 'desktop' && node.frame![bp]);
 
   const toggleMode = (mode: 'flow' | 'free') => {
     const st = store.getState();
@@ -69,12 +65,6 @@ function PositionGroup({ node }: { node: Node }) {
       </div>
       {f && (
         <>
-          {overridden && (
-            <div className="ed-hint" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {BP_ICON[bp]} Posição própria em {BP_LABEL[bp].toLowerCase()}.
-              <button className="ed-chip" onClick={() => resetFrameOverride(store.getState().ydoc, node.id, bp)}>Usar a do {bp === 'mobile' ? 'tablet' : 'computador'}</button>
-            </div>
-          )}
           <Row label="Âncora">
             <Segmented value={f.anchorX} onChange={(anchorX) => {
               // mantém o elemento no mesmo sítio ao trocar de âncora
@@ -160,7 +150,7 @@ function OrderRow({ id }: { id: string }) {
   const order = useStyleField([id], 'order');
   const value = !order.value ? 'normal' : order.value < 0 ? 'first' : 'last';
   return (
-    <Row label="Ordem" flag={<BpFlag field={order} />}>
+    <Row label="Ordem">
       <Segmented value={value} onChange={(v) => order.set(v === 'first' ? -99999 : v === 'last' ? 99999 : order.overridden || order.source === null ? undefined : 0)}
         options={[{ value: 'normal', label: 'Normal' }, { value: 'first', label: 'Primeiro' }, { value: 'last', label: 'Último' }]} />
     </Row>
@@ -169,17 +159,12 @@ function OrderRow({ id }: { id: string }) {
 
 function VisibilityGroup({ node }: { node: Node }) {
   const store = useEditorStore();
+  const bp = useEditor((s) => s.breakpoint);
   return (
     <Group title="Visibilidade" defaultOpen={false}>
-      {BREAKPOINTS.map((bp) => {
-        // valor efetivo com herança, mas grava só no breakpoint em causa
-        const hidden = (bp === 'desktop' ? node.style.desktop.hidden : node.style[bp]?.hidden ?? (bp === 'mobile' ? node.style.tablet?.hidden ?? node.style.desktop.hidden : node.style.desktop.hidden)) ?? false;
-        return (
-          <Row key={bp} label={<>{BP_ICON[bp]} {BP_LABEL[bp]}</>}>
-            <Toggle value={!hidden} onChange={(show) => setStyle(store.getState().ydoc, [node.id], bp, { hidden: show ? (bp === 'desktop' ? undefined : false) : true })} />
-          </Row>
-        );
-      })}
+      <Row label="Mostrar no convite">
+        <Toggle value={!resolveStyle(node.style, bp).hidden} onChange={(show) => setStyle(store.getState().ydoc, [node.id], bp, { hidden: !show })} />
+      </Row>
     </Group>
   );
 }

@@ -1,4 +1,5 @@
 // Edição no computador: inserir, estilo, secções, decorações, arrastar, desfazer, aparelhos.
+import { api, tokenAdmin } from './support/ambiente';
 import { esperarEditor, esperarGuardado, expect, test } from './support/fixtures';
 import type { Page } from '@playwright/test';
 
@@ -63,11 +64,35 @@ test('secção pronta, decoração arrastada para a tela e desfazer', async ({ c
   await expect.poll(async () => Math.abs((await page.locator('.ed-sel-box').first().boundingBox())!.x - caixa.x)).toBeLessThan(30);
 });
 
-test('mudar para telemóvel muda a largura da tela', async ({ comoCliente }) => {
+test('a tela é sempre de telemóvel, sem escolher aparelho', async ({ comoCliente }) => {
   const page = await comoCliente({ caminho: '/convite/editor' });
   await esperarEditor(page);
-  await page.getByRole('radio', { name: /Telemóvel/ }).click();
   await expect.poll(() => page.locator('.ed-artboard').evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(390);
+  await expect(page.getByRole('radiogroup', { name: 'Aparelho' })).toHaveCount(0);
+});
+
+test('o convite publicado: QR no computador, versão de telemóvel no tablet', async ({ page, errosPagina }) => {
+  page.on('pageerror', (e) => errosPagina.push(e.message));
+  const [primeiro] = await api(await tokenAdmin(), 'GET', '/convites/admin/templates');
+  const { documento } = await api(await tokenAdmin(), 'GET', `/convites/admin/templates/${primeiro.id}`);
+  // sem a opção desktopLock no documento: o bloqueio já não depende dela
+  const doc = { ...documento, page: { ...documento.page, desktopLock: undefined } };
+  const abrir = async () => {
+    await page.goto('/dev/preview.html');
+    await page.waitForFunction(() => document.body.dataset.ready === '1');
+    await page.evaluate((d) => (window as any).__renderInvite(d, {}, 'live', { noOpening: true }), doc);
+  };
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir();
+  await expect(page.locator('.inv-desktop-lock')).toBeVisible();
+
+  // ecrã estreito (como um tablet): sem bloqueio, numa coluna de telemóvel
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await abrir();
+  await expect(page.locator('.inv-desktop-lock')).toHaveCount(0);
+  await expect.poll(() => page.locator('.inv-root').evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(480);
+  expect(errosPagina).toEqual([]);
 });
 
 test('decorações: categorias, procura sem acentos e cor do tema', async ({ conviteCliente, comoCliente }) => {

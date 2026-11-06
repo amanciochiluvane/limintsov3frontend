@@ -36,10 +36,10 @@ export function fillToCss(fill: Fill): string {
     case 'color': return color(fill.color);
     case 'gradient': {
       const stops = fill.stops.map((s) => `${color(s.color)} ${s.at}%`).join(', ');
-      return fill.type === 'linear' ? `linear-gradient(${fill.angle}deg, ${stops})` : `radial-gradient(circle, ${stops})`;
+      return fill.type === 'linear' ? `linear-gradient(${fill.angle}deg, ${stops})` : `radial-gradient(ellipse at center, ${stops})`;
     }
     case 'image': {
-      const img = `url("${encodeURI(fill.src)}") ${fill.position} / ${fill.size} ${fill.repeat ? 'repeat' : 'no-repeat'}${fill.fixed ? ' fixed' : ''}`;
+      const img = `url("${encodeURI(fill.src)}") ${fill.position} / ${fill.size} ${fill.repeat ? 'repeat' : 'no-repeat'}${fill.fixed ? ' fixed' : ''}${fill.backColor ? ` ${color(fill.backColor)}` : ''}`;
       const layers: string[] = [];
       if (fill.overlayGradient) layers.push(`linear-gradient(${fill.overlayGradient.angle}deg, ${fill.overlayGradient.stops.map((s) => `${color(s.color)} ${s.at}%`).join(', ')})`);
       if (fill.overlay) layers.push(`linear-gradient(${color(fill.overlay)}, ${color(fill.overlay)})`);
@@ -63,11 +63,15 @@ function boxDecls(s: Style, decls: Decls) {
   if (s.alignSelf) decls['align-self'] = ALIGN[s.alignSelf];
   if (s.grow !== undefined) decls['flex-grow'] = String(s.grow);
   if (s.order !== undefined) decls.order = String(s.order);
+  if (s.zIndex !== undefined) decls['z-index'] = String(s.zIndex);
   if (s.background) decls.background = fillToCss(s.background);
   if (s.color) decls.color = color(s.color);
   if (s.opacity !== undefined) decls.opacity = String(s.opacity);
   if (s.radius !== undefined) decls['border-radius'] = typeof s.radius === 'number' ? `${s.radius}px` : spacing(s.radius);
-  if (s.border) decls.border = s.border.width ? `${s.border.width}px ${s.border.style} ${color(s.border.color)}` : 'none';
+  if (s.border) {
+    decls.border = s.border.width ? `${s.border.width}px ${s.border.style} ${color(s.border.color)}` : 'none';
+    if (s.border.width && s.border.sides) decls['border-width'] = spacing(s.border.sides);
+  }
   if (s.shadow) decls['box-shadow'] = `${s.shadow.x}px ${s.shadow.y}px ${s.shadow.blur}px ${s.shadow.spread}px ${color(s.shadow.color)}`;
   if (s.blur) decls.filter = `blur(${s.blur}px)`;
   if (s.blendMode) decls['mix-blend-mode'] = s.blendMode;
@@ -78,12 +82,21 @@ function boxDecls(s: Style, decls: Decls) {
   if (s.fontStyle) decls['font-style'] = s.fontStyle;
   if (s.lineHeight !== undefined) decls['line-height'] = String(s.lineHeight);
   if (s.letterSpacing !== undefined) decls['letter-spacing'] = `${s.letterSpacing}px`;
+  if (s.wordSpacing !== undefined) decls['word-spacing'] = `${s.wordSpacing}px`;
   if (s.textAlign) decls['text-align'] = s.textAlign;
   if (s.textTransform) decls['text-transform'] = s.textTransform;
   if (s.textDecoration) decls['text-decoration'] = s.textDecoration;
   if (s.textShadow) decls['text-shadow'] = `${s.textShadow.x}px ${s.textShadow.y}px ${s.textShadow.blur}px ${color(s.textShadow.color)}`;
   if (s.aspectRatio) decls['aspect-ratio'] = s.aspectRatio;
   // "hidden" não entra aqui: ver hiddenRules (regras por intervalo de largura)
+}
+
+/** Declarações CSS de um estilo (para os modelos estilizarem partes de um bloco a partir de um nó). */
+export function styleDeclarations(s: Style): string {
+  const d: Decls = {};
+  boxDecls(s, d);
+  if (s.padding) d.padding = spacing(s.padding);
+  return Object.entries(d).map(([k, v]) => `${k}:${v}`).join(';');
 }
 
 /** Layout flex dos filhos (contentores e interior das secções). */
@@ -93,6 +106,10 @@ function flexDecls(s: Style, decls: Decls) {
   if (s.align) decls['align-items'] = ALIGN[s.align];
   if (s.gap !== undefined) decls.gap = `${s.gap}px`;
   if (s.wrap !== undefined) decls['flex-wrap'] = s.wrap ? 'wrap' : 'nowrap';
+  if (s.columns) {
+    decls.display = 'grid';
+    decls['grid-template-columns'] = `repeat(${s.columns}, minmax(0, 1fr))`;
+  }
 }
 
 function frameDecls(f: Frame, decls: Decls) {
@@ -162,7 +179,12 @@ function nodeRules(n: Node, bp: Breakpoint, contentWidth: number): string {
     }
     if (n.type === 'gallery' && s.gap !== undefined) d['--inv-gap'] = `${s.gap}px`;
     if (n.type === 'countdown' && s.gap !== undefined) d.gap = `${s.gap}px`;
+    if (n.type === 'divider' && bp === 'desktop') {
+      if (n.props.thickness) d['--inv-dv-w'] = `${n.props.thickness}px`;
+      if (n.props.iconSize) d['--inv-dv-icon'] = `${n.props.iconSize}px`;
+    }
     out.push(block(cls, d));
+    if (s.paragraphSpacing !== undefined) out.push(block(`${cls} p`, { 'margin-bottom': `${s.paragraphSpacing}em` }));
   }
 
   const frame = n.position === 'free' ? n.frame?.[bp] : undefined;
@@ -248,6 +270,8 @@ export function usedFonts(doc: InviteDoc): string[] {
       for (const m of n.props.html.matchAll(/font-family:\s*['"]?([^;'"]+)/g)) set.add(m[1].trim());
     }
   }
+  // fontes que só o CSS adicional usa (ex.: os textos do programa num modelo)
+  for (const m of (doc.page.customCss ?? '').matchAll(/font-family:\s*['"]?([^;'",}]+)/g)) set.add(m[1].trim());
   // as personalizadas vêm por @font-face, não do Google Fonts
   const custom = new Set((doc.customFonts ?? []).map((f) => f.family));
   return [...set].filter((f) => f && !custom.has(f));

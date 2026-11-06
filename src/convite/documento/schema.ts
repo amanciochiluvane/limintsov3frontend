@@ -45,18 +45,27 @@ export const Fill = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('image'),
     src: z.string(),
-    size: z.enum(['cover', 'contain', 'auto']).default('cover'),
+    /** cover, contain, auto ou à medida (ex.: "237px auto"). */
+    size: z.string().default('cover'),
     position: z.string().default('center center'),
     repeat: z.boolean().default(false),
     fixed: z.boolean().optional(),
     overlay: Color.optional(),
+    /** Cor por baixo da imagem (imagens com transparência). */
+    backColor: Color.optional(),
     /** Degradê por cima da imagem (ex.: escurecer o fundo da foto para o texto se ler). */
     overlayGradient: z.object({ angle: z.number(), stops: z.array(GradientStop).min(2) }).optional(),
   }),
 ]);
 export type Fill = z.infer<typeof Fill>;
 
-export const Border = z.object({ width: z.number().min(0), style: z.enum(['solid', 'dashed', 'dotted', 'double']), color: Color });
+export const Border = z.object({
+  width: z.number().min(0),
+  style: z.enum(['solid', 'dashed', 'dotted', 'double']),
+  color: Color,
+  /** Larguras por lado (cima, direita, baixo, esquerda), quando não são todas iguais. */
+  sides: Spacing.optional(),
+});
 export const Shadow = z.object({ x: z.number(), y: z.number(), blur: z.number().min(0), spread: z.number(), color: Color });
 
 // ─── Estilo (responsivo) ──────────────────────────────────────────────────────
@@ -77,7 +86,11 @@ export const Style = z
     alignSelf: z.enum(['auto', 'start', 'center', 'end', 'stretch']),
     gap: z.number().min(0),
     wrap: z.boolean(),
+    /** Grelha: número de colunas iguais (sem valor = fila ou coluna flexível). */
+    columns: z.number().int().min(1).max(12),
     grow: z.number().min(0),
+    /** Camada: quem fica por cima quando os elementos se sobrepõem (margens negativas). */
+    zIndex: z.number().int(),
     /** Ordem entre os irmãos neste aparelho (ex.: a foto primeiro no telemóvel); 0 = a das camadas. */
     order: z.number().int(),
     // aparência
@@ -97,10 +110,13 @@ export const Style = z
     fontStyle: z.enum(['normal', 'italic']),
     lineHeight: z.number().min(0.1), // o Elementor permite linhas sobrepostas (0.1–0.5)
     letterSpacing: z.number(),
+    wordSpacing: z.number(), // px a mais entre palavras
     textAlign: z.enum(['left', 'center', 'right', 'justify']),
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']),
     textDecoration: z.enum(['none', 'underline', 'line-through']),
     textShadow: Shadow,
+    /** Espaço depois de cada parágrafo, em em (o "espaçamento de parágrafos" do Elementor). */
+    paragraphSpacing: z.number().min(0).max(10),
     // imagem
     objectFit: z.enum(['cover', 'contain', 'fill']),
     objectPosition: z.string(),
@@ -217,6 +233,8 @@ export const SectionNode = z.object({
     cover: z.boolean().optional(),
     /** Fixa no ecrã (ex.: barra de navegação em baixo). No editor aparece no seu lugar. */
     pinned: z.enum(['top', 'bottom']).optional(),
+    /** Fixa só aparece depois de o convidado descer do primeiro ecrã. */
+    pinnedReveal: z.boolean().optional(),
     dividers,
   }),
 });
@@ -231,6 +249,11 @@ export const Accordion = z.object({
   /** Itens abertos quando o convite abre. */
   open: z.enum(['none', 'first', 'all']).default('none'),
   icon: z.enum(['chevron', 'plus']).default('chevron'),
+  /** Ícone antes do título (SVG), em vez da seta à direita. */
+  leadIcon: z.string().optional(),
+  /** O ícone fica depois do título. */
+  leadIconEnd: z.boolean().optional(),
+  centered: z.boolean().optional(),
   /** Fundo dos títulos: cor ou degradê. */
   headerFill: Fill.optional(),
   headerColor: Color.optional(),
@@ -287,13 +310,21 @@ export const ShapeNode = z.object({
 export const ButtonNode = z.object({
   ...base,
   type: z.literal('button'),
-  props: z.object({ label: z.string(), action: Action, icon: z.string().optional() }),
+  props: z.object({ label: z.string(), action: Action, icon: z.string().optional() }), // icon: SVG antes do texto
 });
 
 export const DividerNode = z.object({
   ...base,
   type: z.literal('divider'),
-  props: z.object({ variant: z.enum(['line', 'double', 'dots', 'ornament']), ornament: z.string().optional() }),
+  props: z.object({
+    variant: z.enum(['line', 'double', 'dots', 'ornament', 'icon']),
+    ornament: z.string().optional(),
+    /** 'icon': linha, ícone (SVG) e linha. */
+    icon: z.string().optional(),
+    iconSize: z.number().min(6).max(200).optional(),
+    /** Espessura da linha em px (por omissão 1). */
+    thickness: z.number().min(0.5).max(20).optional(),
+  }),
 });
 
 export const SpacerNode = z.object({ ...base, type: z.literal('spacer'), props: z.object({}) });
@@ -328,6 +359,13 @@ export const VideoNode = z.object({
   props: z.object({ url: z.string(), autoplay: z.boolean(), muted: z.boolean(), loop: z.boolean(), controls: z.boolean() }),
 });
 
+/** O mês do evento, com o dia marcado. */
+export const CalendarNode = z.object({
+  ...base,
+  type: z.literal('calendar'),
+  props: z.object({ accentColor: Color.optional(), accentText: Color.optional() }),
+});
+
 export const GalleryNode = z.object({
   ...base,
   type: z.literal('gallery'),
@@ -336,6 +374,8 @@ export const GalleryNode = z.object({
     images: z.array(z.object({ src: z.string(), alt: z.string().default('') })),
     layout: z.enum(['grid', 'masonry', 'carousel']),
     columns: z.number().int().min(1).max(6),
+    /** Falso: a galeria do evento vazia não esconde a secção toda (ela tem mais conteúdo). */
+    hideSectionWhenEmpty: z.boolean().optional(),
   }),
 });
 
@@ -358,10 +398,23 @@ export const ProgramNode = z.object({
   ...base,
   type: z.literal('program'),
   props: z.object({
-    variant: z.enum(['timeline', 'cards']),
+    /** stacked: cada momento centrado, uns por baixo dos outros (nome, hora, local, botão do mapa). */
+    variant: z.enum(['timeline', 'cards', 'stacked']),
     showLocal: z.boolean().default(true),
     showMap: z.boolean().default(true),
     accentColor: Color.optional(),
+    /** stacked: ícone (SVG) do divisor depois de cada momento. */
+    separatorIcon: z.string().optional(),
+    /** stacked: texto do botão do mapa (por omissão "Mapa"). */
+    mapLabel: z.string().optional(),
+    /** Hora como "11H00" em vez de "11:00". */
+    timeFormat: z.enum(['colon', 'h']).optional(),
+    /** stacked: o que cada momento mostra, por esta ordem (cada modelo tem a sua). */
+    order: z.array(z.enum(['icone', 'cabecalho', 'data', 'momento', 'hora', 'traco', 'local', 'mapa', 'separador'])).optional(),
+    /** stacked: ícone de cada tipo de momento; o primeiro cujo texto aparece no nome do momento (vazio = qualquer). */
+    icons: z.array(z.object({ match: z.string(), svg: z.string() })).optional(),
+    /** stacked: ícone fixo do divisor "cabecalho", quando não depende do momento. */
+    headerIcon: z.string().optional(),
     /** Sem momentos no painel, a secção não aparece no convite publicado. */
     hideSectionWhenEmpty: z.boolean().default(true),
   }),
@@ -375,6 +428,16 @@ export const GiftsNode = z.object({
     show: z.object({ contas: z.boolean(), carteiras: z.boolean(), presentes: z.boolean() }),
     accentColor: Color.optional(),
     hideSectionWhenEmpty: z.boolean().default(true),
+    /** popup: um botão que abre os dados numa janela (como "Em monetário"); inline: os cartões no sítio. */
+    display: z.enum(['inline', 'popup']).optional(),
+    label: z.string().optional(),
+    labelIcon: z.string().optional(),
+    popupTitle: z.string().optional(),
+    popupText: z.string().optional(),
+    /** classic: cada dado numa linha ("NIB: 000..."), com o logótipo do banco. */
+    layout: z.enum(['cards', 'classic']).optional(),
+    /** Logótipos: o primeiro cujo texto aparece no nome do banco ou da carteira. */
+    logos: z.array(z.object({ match: z.string(), src: z.string() })).optional(),
   }),
 });
 
@@ -383,8 +446,11 @@ export const StatementsNode = z.object({
   ...base,
   type: z.literal('statements'),
   props: z.object({
-    variant: z.enum(['quote', 'cards']),
+    /** classic: aspas grandes, texto direito na fonte do bloco e nome a negrito. */
+    variant: z.enum(['quote', 'cards', 'classic']),
     showNames: z.boolean().default(true),
+    /** Só a declaração n.º (1, 2, ...); sem valor mostra todas. Permite pôr uma foto entre elas. */
+    only: z.number().int().min(1).max(10).optional(),
     accentColor: Color.optional(),
     hideSectionWhenEmpty: z.boolean().default(true),
   }),
@@ -398,6 +464,19 @@ export const GuestbookNode = z.object({
     buttonLabel: z.string().default('Enviar felicitação'),
     showMessages: z.boolean().default(true),
     accentColor: Color.optional(),
+    /** Só o formulário, só as mensagens ou os dois (por omissão). */
+    mode: z.enum(['both', 'form', 'messages']).optional(),
+    /** Rótulos por cima dos campos, em vez de só o texto dentro deles. */
+    nameLabel: z.string().optional(),
+    messageLabel: z.string().optional(),
+    namePlaceholder: z.string().optional(),
+    /** As mensagens ficam escondidas atrás de um botão com este texto. */
+    messagesToggle: z.string().optional(),
+    messagesToggleIcon: z.string().optional(),
+    /** popup: um botão abre o formulário e as mensagens numa janela. */
+    display: z.enum(['inline', 'popup']).optional(),
+    label: z.string().optional(),
+    labelIcon: z.string().optional(),
   }),
 });
 
@@ -415,6 +494,7 @@ export const Node = z.discriminatedUnion('type', [
   MapNode,
   RsvpNode,
   VideoNode,
+  CalendarNode,
   GalleryNode,
   IconNode,
   LottieNode,
@@ -476,7 +556,7 @@ export const InviteDoc = z.object({
       /** "evento": a música escolhida no painel do cliente (YouTube → Sanity); senão o endereço em src. */
       source: z.enum(['evento', 'ficheiro']).optional(),
     }).optional(),
-    /** No computador mostra um código QR para abrir o convite no telemóvel. */
+    /** Já não se usa (o bloqueio no computador é sempre ativo); fica para os documentos guardados. */
     desktopLock: z.boolean().optional(),
     opening: Opening.optional(),
     /** CSS adicional (efeitos feitos à mão), preso ao convite; ver render/customCss.ts. */

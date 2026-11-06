@@ -274,7 +274,8 @@ export function blurFields() {
 
 export function labelOf(n: Node): string {
   const names: Record<Node['type'], string> = {
-    section: 'Secção', container: 'Contentor', text: 'Texto', image: 'Imagem', decoration: 'Decoração', shape: 'Forma',
+    section: 'Secção', calendar: 'Calendário',
+          container: 'Contentor', text: 'Texto', image: 'Imagem', decoration: 'Decoração', shape: 'Forma',
     button: 'Botão', divider: 'Divisor', spacer: 'Espaço', countdown: 'Contagem', map: 'Mapa', rsvp: 'Confirmação',
     video: 'Vídeo', gallery: 'Galeria', icon: 'Ícone', lottie: 'Animação', guestbook: 'Felicitações',
     program: 'Programa', gifts: 'Presentes', statements: 'Declarações',

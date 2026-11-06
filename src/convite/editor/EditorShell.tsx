@@ -47,13 +47,6 @@ function ShellInner({ topbar, store }: { topbar: TopbarProps; store: EditorStore
   const setLeftTab = useEditor((s) => s.setLeftTab);
   const setRightOpen = useEditor((s) => s.setRightOpen);
 
-  // começa na vista do aparelho em que se está a editar
-  useEffect(() => {
-    const w = window.innerWidth;
-    if (w <= 600) store.getState().setBreakpoint('mobile');
-    else if (w <= 1024) store.getState().setBreakpoint('tablet');
-  }, [store]);
-
   // em ecrãs estreitos começa com a tela livre: os painéis abrem como gavetas
   useEffect(() => {
     if (narrow) { setLeftTab(null); setRightOpen(false); }

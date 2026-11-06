@@ -1,7 +1,7 @@
 // Blocos com comportamento: contagem decrescente, mapa, vídeo, galeria e confirmação de presença.
 import { useEffect, useState } from 'react';
 import type { NodeOf } from '../documento/schema';
-import type { InviteContext } from '../documento/variables';
+import { applyVariables, type InviteContext } from '../documento/variables';
 
 // ─── Contagem decrescente ─────────────────────────────────────────────────────
 
@@ -83,14 +83,47 @@ export function Video({ node, interactive, live }: { node: NodeOf<'video'>; inte
   return <video src={embed.src} style={style} autoPlay={node.props.autoplay} muted={node.props.muted} loop={node.props.loop} controls={node.props.controls} playsInline />;
 }
 
+// ─── Calendário ─
+
+const SEMANA: Record<string, string[]> = { pt: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'], en: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] };
+
+/** O mês do evento em grelha, a começar ao domingo, com o dia marcado. */
+export function Calendario({ node, ctx }: { node: NodeOf<'calendar'>; ctx: InviteContext }) {
+  const m = ctx.evento?.data?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const [ano, mes, dia] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
+  const inicio = new Date(ano, mes, 1).getDay();
+  const total = new Date(ano, mes + 1, 0).getDate();
+  const anterior = new Date(ano, mes, 0).getDate();
+  const celulas = Math.ceil((inicio + total) / 7) * 7;
+  const accent = (c?: string) => (c ? (c.startsWith('$') ? `var(--inv-c-${c.slice(1)})` : c) : undefined);
+  const style = { ['--inv-cal-bg' as string]: accent(node.props.accentColor) ?? 'var(--inv-c-primary)', ['--inv-cal-fg' as string]: accent(node.props.accentText) ?? '#fff' };
+  return (
+    <div className="inv-calendar" style={style}>
+      {(SEMANA[ctx.locale ?? 'pt'] ?? SEMANA.pt).map((d, i) => <span key={i} className="inv-calendar-semana">{d}</span>)}
+      {Array.from({ length: celulas }, (_, i) => {
+        const n = i - inicio + 1;
+        const fora = n < 1 || n > total;
+        const valor = n < 1 ? anterior + n : n > total ? n - total : n;
+        return <span key={i} className={`inv-calendar-dia${fora ? ' fora' : ''}${n === dia ? ' marcado' : ''}`}>{valor}</span>;
+      })}
+    </div>
+  );
+}
+
 // ─── Galeria ──────────────────────────────────────────────────────────────────
 
 export function Gallery({ node, ctx, live }: { node: NodeOf<'gallery'>; ctx: InviteContext; live?: boolean }) {
   const images = node.props.source === 'evento'
     ? (ctx.evento?.galeria ?? []).map((src) => ({ src, alt: '' }))
     : node.props.images;
-  // sem fotos: no editor mostra onde fica a galeria; no convite publicado não mostra nada
-  if (images.length === 0) return live ? null : <div className="inv-image-placeholder">Galeria de fotos</div>;
+  // sem fotos: no editor mostra onde fica a galeria; no convite publicado não mostra nada, e a
+  // galeria do evento ainda vazia esconde a sua secção (não fica só o título)
+  if (images.length === 0) {
+    if (!live) return <div className="inv-image-placeholder">Galeria de fotos</div>;
+    if (node.props.source !== 'evento') return null;
+    return node.props.hideSectionWhenEmpty === false ? <span data-vazio={node.id} hidden /> : <span className="inv-dados-vazio" hidden />;
+  }
   return (
     <>
       {images.map((img, i) => (
@@ -113,7 +146,7 @@ export interface RsvpHandler {
   submit: (attending: boolean, people: number) => Promise<void>;
 }
 
-export function Rsvp({ node, handler, interactive }: { node: NodeOf<'rsvp'>; handler?: RsvpHandler; interactive: boolean }) {
+export function Rsvp({ node, handler, interactive, ctx }: { node: NodeOf<'rsvp'>; handler?: RsvpHandler; interactive: boolean; ctx?: InviteContext }) {
   const { props } = node;
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState(1);
@@ -142,7 +175,8 @@ export function Rsvp({ node, handler, interactive }: { node: NodeOf<'rsvp'>; han
 
   return (
     <div className={props.variant === 'card' ? 'inv-rsvp-card' : ''} style={style}>
-      <div className="inv-rsvp-title">{props.title}</div>
+      {/* o título aceita variáveis (ex.: o nome do convidado); fica vazio se não houver convidado */}
+      <div className="inv-rsvp-title">{ctx ? applyVariables(props.title, ctx, interactive ? 'empty' : 'sample') : props.title}</div>
       {answered ? (
         <>
           <div className="inv-rsvp-done">
@@ -158,7 +192,7 @@ export function Rsvp({ node, handler, interactive }: { node: NodeOf<'rsvp'>; han
         </>
       ) : (
         <>
-          <div className="inv-rsvp-sub">{state === null && interactive ? 'Abra o convite pelo link que recebeu para confirmar.' : 'Conte-nos se poderá celebrar connosco.'}</div>
+          <div className="inv-rsvp-sub">{state === null && interactive ? 'Abra o convite pelo link que recebeu para confirmar.' : 'Por favor, confirme a sua presença através das opções abaixo:'}</div>
           {state && state.maxPeople > 1 && (
             <label className="inv-rsvp-people">
               Número de pessoas
@@ -168,8 +202,8 @@ export function Rsvp({ node, handler, interactive }: { node: NodeOf<'rsvp'>; han
             </label>
           )}
           <div className="inv-rsvp-actions">
-            <button type="button" className="inv-rsvp-btn primary" disabled={busy || (interactive && !state)} onClick={() => send(true)}>Vou estar presente</button>
-            <button type="button" className="inv-rsvp-btn" disabled={busy || (interactive && !state)} onClick={() => send(false)}>Não poderei ir</button>
+            <button type="button" className="inv-rsvp-btn primary" disabled={busy || (interactive && !state)} onClick={() => send(true)}>Confirmar presença</button>
+            <button type="button" className="inv-rsvp-btn" disabled={busy || (interactive && !state)} onClick={() => send(false)}>Recusar convite</button>
           </div>
         </>
       )}

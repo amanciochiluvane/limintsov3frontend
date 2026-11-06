@@ -1,6 +1,8 @@
 // Blocos acrescentados com a importação dos convites do Elementor:
 // animações Lottie, felicitações e música de fundo.
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { sanitizeSvg } from './svg';
 import type { NodeOf } from '../documento/schema';
 import { corsSafeUrl } from './media';
 
@@ -45,14 +47,54 @@ const SAMPLE: GuestbookMessage[] = [
   { id: 2, nome: 'Tia Rosa', mensagem: 'Estamos muito felizes por vocês. Até ao grande dia!' },
 ];
 
-export function Guestbook({ node, handler, interactive, defaultName }: { node: NodeOf<'guestbook'>; handler?: GuestbookHandler; interactive: boolean; defaultName?: string }) {
+type GuestbookProps = { node: NodeOf<'guestbook'>; handler?: GuestbookHandler; interactive: boolean; defaultName?: string };
+
+/** O formulário no sítio ou, com display "popup", atrás de um botão (a janela vai para a raiz do convite). */
+export function Guestbook(p: GuestbookProps) {
+  const [aberto, setAberto] = useState(false);
+  const raiz = useRef<HTMLElement | null>(null);
+  const { display, label, labelIcon, title } = p.node.props;
+  if (display !== 'popup') return <GuestbookCorpo {...p} />;
+  const abrir = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!p.interactive) return;
+    raiz.current = e.currentTarget.closest('.inv-root');
+    setAberto(true);
+  };
+  return (
+    <>
+      <button type="button" className="inv-guestbook-abrir" onClick={abrir}>
+        {labelIcon && <span className="inv-button-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: sanitizeSvg(labelIcon) }} />}
+        {label ?? 'Felicitações'}
+      </button>
+      {aberto && raiz.current && createPortal(
+        <div className="inv-presentes-janela" role="dialog" aria-modal="true" aria-label={title || label} onClick={() => setAberto(false)}>
+          <div className="inv-presentes-painel" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="inv-presentes-fechar" aria-label="Fechar" onClick={() => setAberto(false)}>×</button>
+            <GuestbookCorpo {...p} />
+          </div>
+        </div>,
+        raiz.current,
+      )}
+    </>
+  );
+}
+
+function GuestbookCorpo({ node, handler, interactive, defaultName }: GuestbookProps) {
   const { props } = node;
   const [messages, setMessages] = useState<GuestbookMessage[]>(handler ? [] : SAMPLE);
   const [nome, setNome] = useState(defaultName ?? '');
   const [mensagem, setMensagem] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [verMensagens, setVerMensagens] = useState(false);
 
   useEffect(() => { if (defaultName) setNome(defaultName); }, [defaultName]);
+  // o formulário e a lista podem ser blocos diferentes: a mensagem enviada aparece logo na lista
+  useEffect(() => {
+    if (props.mode !== 'messages') return;
+    const nova = (e: Event) => setMessages((m) => [(e as CustomEvent<GuestbookMessage>).detail, ...m]);
+    window.addEventListener('inv:felicitacao', nova);
+    return () => window.removeEventListener('inv:felicitacao', nova);
+  }, [props.mode]);
   useEffect(() => {
     if (handler && props.showMessages) handler.list().then(setMessages).catch(() => setMessages([]));
   }, [handler, props.showMessages]);
@@ -63,7 +105,9 @@ export function Guestbook({ node, handler, interactive, defaultName }: { node: N
     setState('sending');
     try {
       await handler.submit(nome.trim(), mensagem.trim());
-      setMessages((m) => [{ id: Date.now(), nome: nome.trim(), mensagem: mensagem.trim() }, ...m]);
+      const nova = { id: Date.now(), nome: nome.trim(), mensagem: mensagem.trim() };
+      setMessages((m) => [nova, ...m]);
+      window.dispatchEvent(new CustomEvent('inv:felicitacao', { detail: nova }));
       setMensagem('');
       setState('sent');
     } catch {
@@ -72,29 +116,39 @@ export function Guestbook({ node, handler, interactive, defaultName }: { node: N
   };
 
   const accent = props.accentColor ? (props.accentColor.startsWith('$') ? `var(--inv-c-${props.accentColor.slice(1)})` : props.accentColor) : undefined;
+  const mostrarFormulario = props.mode !== 'messages';
+  const lista = props.showMessages && messages.length > 0 && (!props.messagesToggle || verMensagens) && (
+    <div className="inv-guestbook-list">
+      {messages.map((m) => (
+        <figure key={m.id} className="inv-guestbook-msg">
+          <blockquote>{m.mensagem}</blockquote>
+          <figcaption>— {m.nome}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
 
   return (
     <div className="inv-guestbook" style={accent ? ({ ['--inv-rsvp-accent' as string]: accent }) : undefined}>
       <div className="inv-rsvp-title">{props.title}</div>
-      <form className="inv-guestbook-form" onSubmit={send}>
-        <input placeholder="O seu nome" value={nome} onChange={(e) => setNome(e.target.value)} disabled={!interactive} maxLength={120} />
-        <textarea placeholder="Escreva a sua mensagem…" value={mensagem} onChange={(e) => setMensagem(e.target.value)} disabled={!interactive} rows={4} maxLength={2000} />
+      {mostrarFormulario && <form className="inv-guestbook-form" onSubmit={send}>
+        {props.nameLabel && <label className="inv-guestbook-label">{props.nameLabel}</label>}
+        <input placeholder={props.namePlaceholder ?? (props.nameLabel ? '' : 'O seu nome')} aria-label={props.nameLabel ?? 'O seu nome'} value={nome} onChange={(e) => setNome(e.target.value)} disabled={!interactive} maxLength={120} />
+        {props.messageLabel && <label className="inv-guestbook-label">{props.messageLabel}</label>}
+        <textarea placeholder={props.messageLabel ? '' : 'Escreva a sua mensagem…'} aria-label={props.messageLabel ?? 'A sua mensagem'} value={mensagem} onChange={(e) => setMensagem(e.target.value)} disabled={!interactive} rows={4} maxLength={2000} />
         <button type="submit" className="inv-rsvp-btn primary" disabled={!interactive || state === 'sending'}>
           {state === 'sending' ? 'A enviar…' : props.buttonLabel}
         </button>
         {state === 'sent' && <div className="inv-rsvp-sub" style={{ margin: 0 }}>Obrigado pela sua mensagem!</div>}
         {state === 'error' && <div className="inv-rsvp-sub" style={{ margin: 0, color: '#b42318' }}>Não foi possível enviar. Tente de novo.</div>}
-      </form>
-      {props.showMessages && messages.length > 0 && (
-        <div className="inv-guestbook-list">
-          {messages.map((m) => (
-            <figure key={m.id} className="inv-guestbook-msg">
-              <blockquote>{m.mensagem}</blockquote>
-              <figcaption>— {m.nome}</figcaption>
-            </figure>
-          ))}
-        </div>
+      </form>}
+      {props.showMessages && props.messagesToggle && messages.length > 0 && (
+        <button type="button" className="inv-guestbook-ver" aria-expanded={verMensagens} onClick={() => setVerMensagens((v) => !v)}>
+          {props.messagesToggleIcon && <span className="inv-button-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: sanitizeSvg(props.messagesToggleIcon) }} />}
+          {props.messagesToggle}
+        </button>
       )}
+      {lista}
     </div>
   );
 }

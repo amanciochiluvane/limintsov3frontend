@@ -8,6 +8,7 @@ import { svgColors } from '../../render/svg';
 import { deleteNodes, insertNode, setProps, transactLocal } from '../state/ops';
 import { useEditor, useEditorStore } from '../state/store';
 import { usePickImage } from '../shell/ImagePicker';
+import { ICONES, iconeKey } from '../library/icones';
 import { ActionField } from './ActionField';
 import { ColorField, FillField, Group, NumberField, Row, Segmented, Select, TextField, Toggle } from './controls';
 
@@ -23,6 +24,7 @@ export function ContentTab({ node }: { node: Node }) {
       return (
         <Group title="Botão">
           <Row label="Texto"><TextField value={node.props.label} onChange={(label) => set({ label })} /></Row>
+          <Row label="Ícone"><IconSelect value={node.props.icon} onChange={(icon) => set({ icon })} /></Row>
           <ActionField value={node.props.action} onChange={(action) => set({ action })} />
         </Group>
       );
@@ -61,9 +63,18 @@ export function ContentTab({ node }: { node: Node }) {
       return (
         <Group title="Divisor">
           <Row label="Estilo">
-            <Select value={node.props.variant} onChange={(variant) => set({ variant: variant ?? 'line' })} options={[{ value: 'line', label: 'Linha' }, { value: 'double', label: 'Dupla' }, { value: 'dots', label: 'Pontos' }, { value: 'ornament', label: 'Ornamento' }]} />
+            <Select value={node.props.variant} onChange={(variant) => set({ variant: variant ?? 'line' })} options={[{ value: 'line', label: 'Linha' }, { value: 'double', label: 'Dupla' }, { value: 'dots', label: 'Pontos' }, { value: 'ornament', label: 'Ornamento' }, { value: 'icon', label: 'Com ícone' }]} />
           </Row>
           {node.props.variant === 'ornament' && <Row label="Símbolo"><TextField value={node.props.ornament ?? '❦'} onChange={(ornament) => set({ ornament })} /></Row>}
+          {node.props.variant === 'icon' && (
+            <>
+              <Row label="Ícone"><IconSelect value={node.props.icon} onChange={(icon) => set({ icon })} /></Row>
+              <Row label="Tam. do ícone"><NumberField value={node.props.iconSize} min={6} max={200} unit="px" placeholder="20" onChange={(iconSize) => set({ iconSize })} /></Row>
+            </>
+          )}
+          {node.props.variant !== 'dots' && node.props.variant !== 'ornament' && (
+            <Row label="Espessura"><NumberField value={node.props.thickness} min={0.5} max={20} step={0.5} unit="px" placeholder="1" onChange={(thickness) => set({ thickness })} /></Row>
+          )}
         </Group>
       );
     case 'shape':
@@ -82,6 +93,12 @@ export function ContentTab({ node }: { node: Node }) {
           </Row>
           <Row label="Âncora"><TextField value={node.props.anchor ?? ''} onChange={(anchor) => set({ anchor: anchor.replace(/[^\w-]/g, '') || undefined })} placeholder="ex.: programa" /></Row>
           <div className="ed-hint">Use a âncora para criar botões que levam a esta secção.</div>
+          <Row label="Fixa no ecrã">
+            <Select value={node.props.pinned} placeholder="Não" onChange={(pinned) => set({ pinned, ...(pinned ? {} : { pinnedReveal: undefined }) })}
+              options={[{ value: 'bottom', label: 'Em baixo' }, { value: 'top', label: 'Em cima' }]} />
+          </Row>
+          {node.props.pinned && <Row label="Só ao rolar"><Toggle value={!!node.props.pinnedReveal} onChange={(v) => set({ pinnedReveal: v || undefined })} /></Row>}
+          {node.props.pinned && <div className="ed-hint">Ex.: barra de navegação. No editor aparece no seu lugar; "só ao rolar" esconde-a no primeiro ecrã.</div>}
           <Row label="Ecrã de abertura"><Toggle value={!!node.props.cover} onChange={(cover) => set({ cover: cover || undefined })} /></Row>
           <div className="ed-hint">Fica por cima do convite até o convidado carregar num botão com a ação "Abrir o convite". A música começa nesse momento.</div>
         </Group>
@@ -128,6 +145,16 @@ export function ContentTab({ node }: { node: Node }) {
 }
 
 type Setter = (patch: Record<string, unknown>) => void;
+
+/** Ícone da lista (o SVG fica no documento). Um SVG que não é da lista aparece como "Personalizado". */
+function IconSelect({ value, onChange }: { value: string | undefined; onChange: (svg: string | undefined) => void }) {
+  const key = iconeKey(value);
+  const options = [...(value && !key ? [{ value: 'custom', label: 'Personalizado' }] : []), ...ICONES.map((i) => ({ value: i.key, label: i.label }))];
+  return (
+    <Select value={value ? key ?? 'custom' : undefined} placeholder="Nenhum" options={options}
+      onChange={(k) => { if (k !== 'custom') onChange(k ? ICONES.find((i) => i.key === k)?.svg : undefined); }} />
+  );
+}
 
 /** Ecrã tátil (telemóvel, tablet): as dicas falam em "tocar" em vez de "clicar". */
 const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -332,9 +359,16 @@ function ProgramContent({ node, set }: { node: NodeOf<'program'>; set: (p: Recor
         Os momentos vêm do painel do evento (Programa): o convite atualiza-se sozinho quando os muda.
         {dados.programa ? ` Agora: ${dados.programa} momento(s).` : ' Ainda não há momentos no painel.'}
       </div>
-      <Row label="Estilo"><Segmented value={p.variant} onChange={(variant) => set({ variant })} options={[{ value: 'timeline', label: 'Linha' }, { value: 'cards', label: 'Cartões' }]} /></Row>
+      <Row label="Estilo"><Select value={p.variant} onChange={(variant) => set({ variant: variant ?? 'timeline' })} options={[{ value: 'timeline', label: 'Linha do tempo' }, { value: 'cards', label: 'Cartões' }, { value: 'stacked', label: 'Centrado' }]} /></Row>
+      <Row label="Hora"><Segmented value={p.timeFormat ?? 'colon'} onChange={(timeFormat) => set({ timeFormat })} options={[{ value: 'colon', label: '11:00' }, { value: 'h', label: '11H00' }]} /></Row>
       <Row label="Mostrar local"><Toggle value={p.showLocal} onChange={(showLocal) => set({ showLocal })} /></Row>
       <Row label="Botão do mapa"><Toggle value={p.showMap} onChange={(showMap) => set({ showMap })} /></Row>
+      {p.variant === 'stacked' && (
+        <>
+          {p.showMap && <Row label="Texto do mapa"><TextField value={p.mapLabel ?? ''} placeholder="Mapa" onChange={(mapLabel) => set({ mapLabel: mapLabel || undefined })} /></Row>}
+          <Row label="Ícone entre momentos"><IconSelect value={p.separatorIcon} onChange={(separatorIcon) => set({ separatorIcon })} /></Row>
+        </>
+      )}
       <Row label="Destaque"><ColorField value={p.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
       <Row label="Esconder sem dados"><Toggle value={p.hideSectionWhenEmpty} onChange={(hideSectionWhenEmpty) => set({ hideSectionWhenEmpty })} /></Row>
       <div className="ed-hint">Sem momentos no painel, a secção deste bloco não aparece ao convidado.</div>
@@ -370,7 +404,12 @@ function StatementsContent({ node, set }: { node: NodeOf<'statements'>; set: (p:
         Vêm do painel do evento: a declaração de cada protagonista (noivos, aniversariante...).
         {dados.declaracoes ? ` Agora: ${dados.declaracoes} declaração(ões).` : ' Ainda não há declarações no painel.'}
       </div>
-      <Row label="Estilo"><Segmented value={p.variant} onChange={(variant) => set({ variant })} options={[{ value: 'quote', label: 'Citação' }, { value: 'cards', label: 'Cartões' }]} /></Row>
+      <Row label="Estilo"><Select value={p.variant} onChange={(variant) => set({ variant: variant ?? 'quote' })} options={[{ value: 'quote', label: 'Citação' }, { value: 'cards', label: 'Cartões' }, { value: 'classic', label: 'Clássico' }]} /></Row>
+      <Row label="Mostrar">
+        <Select value={p.only ? String(p.only) : undefined} placeholder="Todas" onChange={(v) => set({ only: v ? Number(v) : undefined })}
+          options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: `Só a ${n}.ª` }))} />
+      </Row>
+      <div className="ed-hint">Mostrar só uma permite pôr uma foto entre as declarações (um bloco para cada).</div>
       <Row label="Mostrar nomes"><Toggle value={p.showNames} onChange={(showNames) => set({ showNames })} /></Row>
       <Row label="Destaque"><ColorField value={p.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
       <Row label="Esconder sem dados"><Toggle value={p.hideSectionWhenEmpty} onChange={(hideSectionWhenEmpty) => set({ hideSectionWhenEmpty })} /></Row>

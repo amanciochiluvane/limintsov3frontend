@@ -164,11 +164,6 @@ export function setFrame(ydoc: Y.Doc, id: string, bp: Breakpoint, frame: Frame) 
   });
 }
 
-export function resetFrameOverride(ydoc: Y.Doc, id: string, bp: Breakpoint) {
-  if (bp === 'desktop') return;
-  tx(ydoc, () => (getNode(ydoc, id)?.get('frame') as Y.Map<unknown> | undefined)?.delete(bp));
-}
-
 /**
  * Passa um nó a livre (posicionado na secção) ou de volta ao fluxo.
  * Ao soltar, o nó vai para a secção que o contém, na posição onde estava no ecrã.

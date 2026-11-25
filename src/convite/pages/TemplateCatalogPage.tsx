@@ -1,9 +1,10 @@
 // Gestão do catálogo de templates (admin): rever, ativar/desativar, renomear e categorizar
 // os templates, um a um ou vários de uma vez, e abrir cada um no editor.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LuArrowLeft, LuCheck, LuPencil, LuPlus, LuSearch, LuTriangleAlert, LuX } from 'react-icons/lu';
+import { LuArrowLeft, LuCheck, LuLink, LuPencil, LuPlus, LuSearch, LuTriangleAlert, LuX } from 'react-icons/lu';
 import { apiError, conviteApi, TEMPLATE_CATEGORIES, type TemplateAdmin, type TemplatePatch } from '../api';
 import { Toggle } from '../editor/inspector/controls';
+import { ImportarLinkModal } from './ImportarLinkModal';
 import { TemplatePreviewModal } from './TemplatePreviewModal';
 import '../editor/editor.css';
 import './catalog.css';
@@ -22,6 +23,7 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
   const [cat, setCat] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [previewId, setPreviewId] = useState<number | null>(null);
+  const [importar, setImportar] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
 
   useEffect(() => {
@@ -88,7 +90,10 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
               {templates === null ? 'A carregar…' : <><strong>{counts.ativos}</strong> visíveis para os clientes · <strong>{counts.total - counts.ativos}</strong> em revisão</>}
             </p>
           </div>
-          <button className="ed-btn primary" onClick={onNew}><LuPlus size={16} /> Novo template</button>
+          <div className="cat-header-actions">
+            <button className="ed-btn" onClick={() => setImportar(true)}><LuLink size={16} /> Importar de link</button>
+            <button className="ed-btn primary" onClick={onNew}><LuPlus size={16} /> Novo template</button>
+          </div>
         </header>
 
         <div className="cat-toolbar">
@@ -183,6 +188,8 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
           <TemplateDetails template={preview} onUpdate={(patch, msg) => update([preview.id], patch, msg)} onEdit={() => onEdit(preview.id)} />
         </TemplatePreviewModal>
       )}
+
+      {importar && <ImportarLinkModal onClose={() => setImportar(false)} onEdit={onEdit} onCreated={() => { conviteApi.templatesAdmin().then(setTemplates).catch(() => {}); }} />}
 
       {toast && <div className={`cat-toast${toast.error ? ' error' : ''}`} role="status">{toast.text}</div>}
     </div>

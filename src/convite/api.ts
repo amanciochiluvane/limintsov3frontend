@@ -1,6 +1,7 @@
 // Cliente da API do editor de convites (/api/convites).
 import axios from 'axios';
 import type { InviteDoc, Node, Theme } from './documento/schema';
+import type { Copias, PaginaElementor } from './importer/porLink';
 import type { CarteiraMovel, ContaBancaria, Declaracao, PresenteItem, ProgramaItem } from './documento/variables';
 
 const api = axios.create({
@@ -133,6 +134,13 @@ export const conviteApi = {
   },
   atualizarTemplates: (ids: number[], patch: Omit<TemplatePatch, 'nome'>) =>
     api.patch<{ atualizados: number }>('/admin/templates', { ids, ...patch }).then((r) => r.data),
+
+  // importação de um convite de in.limintso.com, para rascunho de template (admin)
+  importarPagina: (link: string) => api.post<PaginaElementor>('/admin/importar/pagina', { link }).then((r) => r.data),
+  importarFicheiros: (urls: string[]) => api.post<Copias>('/admin/importar/ficheiros', { urls }).then((r) => r.data),
+  importarTemplate: (body: { nome: string; categoria: string; tags: string[]; documento: InviteDoc; pacote_id: number; wp_id: number; avisos: string[] }) =>
+    api.post<{ id: number; nome: string; problemas: string[] }>('/admin/importar/template', body).then((r) => r.data),
+  pacotes: () => axios.get<{ id: number; nome: string }[]>(`${import.meta.env.VITE_APP_BACKEND_URL}/api/pacotes`, { withCredentials: true }).then((r) => r.data),
 
   seccoes: (params: { tipo?: string; offset?: number; limit?: number } = {}) =>
     api.get<SeccoesPagina>('/seccoes', { params }).then((r) => r.data),

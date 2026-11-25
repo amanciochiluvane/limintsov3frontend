@@ -117,3 +117,28 @@
 .imp-foto.on span { background: var(--ed-success); }
 .imp-erro { color: var(--ed-danger) !important; margin: 0 !important; font-size: 13px; }
 .imp-avisos { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; max-height: 220px; overflow: auto; }
+.ed-modal.wide { width: min(1080px, 100%); }
+.imp-bloco { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--ed-border); border-radius: 14px; }
+.imp-bloco > strong { font-size: 13px; }
+.imp-form .imp-sug { flex-direction: row; gap: 9px; align-items: flex-start; font-weight: 500; cursor: pointer; }
+.imp-sug input { margin-top: 2px; }
+.imp-sug small { display: block; }
+.imp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.imp-chip { border: 1px solid var(--ed-border); background: var(--ed-bg); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.imp-chip.on { background: #1A1A1A; color: #fff; border-color: #1A1A1A; }
+.imp-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.imp-tile .imp-foto { width: 100%; }
+.imp-troca { display: flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; font-size: 11px; cursor: pointer; color: var(--ed-text-2); }
+.imp-troca img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; }
+.imp-lado { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 20px; align-items: start; }
+.imp-lado figure { margin: 0; }
+.imp-lado figcaption { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.imp-tel { width: 293px; height: 560px; overflow: hidden; border-radius: 18px; border: 1px solid var(--ed-border); background: #fff; }
+.imp-tel iframe { width: 390px; height: 746px; border: 0; transform: scale(.75); transform-origin: 0 0; }
+@media (max-width: 900px) { .imp-lado { grid-template-columns: 1fr; justify-items: center; } }
+.cat-card-btns { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.cat-card-btns .cat-apagar { width: 26px; height: 26px; flex: none; }
+.cat-card-btns .cat-apagar + .ed-btn { padding-inline: 8px; gap: 4px; }
+.cat-apagar:hover { color: var(--ed-danger); }
+.ed-btn.cat-apagar-sim { background: var(--ed-danger); border-color: var(--ed-danger); color: #fff; }
+@media (max-width: 760px) { .cat-card-actions:has(.cat-apagar) { flex-wrap: wrap; } .cat-card-btns:has(.cat-apagar) { flex: 1 0 auto; justify-content: space-between; } }

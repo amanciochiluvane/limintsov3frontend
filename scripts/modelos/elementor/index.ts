@@ -8,6 +8,7 @@ import { CASAMENTOS } from './casamentos';
 import { DIAMOND } from './diamond';
 import { EMERALD } from './emerald';
 import { maresia } from './maresia';
+import type { Config } from './padrao';
 
 export interface Receita {
   /** Página do WordPress (id) com o convite original. */
@@ -19,6 +20,8 @@ export interface Receita {
   categoria: string;
   /** Passa primeiro pelo anonimizador (nomes e contactos que a receita não trata um a um). */
   anonimizar?: boolean;
+  /** Nós indicados à mão: servem de medida à deteção automática da importação por link. */
+  config?: Config;
   aplicar: (doc: InviteDoc, img: ResolverImagem) => InviteDoc;
 }
 

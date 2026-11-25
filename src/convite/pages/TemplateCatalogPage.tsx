@@ -1,9 +1,10 @@
 // Gestão do catálogo de templates (admin): rever, ativar/desativar, renomear e categorizar
 // os templates, um a um ou vários de uma vez, e abrir cada um no editor.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LuArrowLeft, LuCheck, LuLink, LuPencil, LuPlus, LuSearch, LuTriangleAlert, LuX } from 'react-icons/lu';
+import { LuArrowLeft, LuCheck, LuLink, LuPencil, LuPlus, LuSearch, LuTrash2, LuTriangleAlert, LuX } from 'react-icons/lu';
 import { apiError, conviteApi, TEMPLATE_CATEGORIES, type TemplateAdmin, type TemplatePatch } from '../api';
 import { Toggle } from '../editor/inspector/controls';
+import { Modal } from './ConviteEditorPage';
 import { ImportarLinkModal } from './ImportarLinkModal';
 import { TemplatePreviewModal } from './TemplatePreviewModal';
 import '../editor/editor.css';
@@ -24,6 +25,8 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [importar, setImportar] = useState(false);
+  const [apagar, setApagar] = useState<TemplateAdmin | null>(null);
+  const [aApagar, setAApagar] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
 
   useEffect(() => {
@@ -48,6 +51,21 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
       setToast({ text: `Não foi possível guardar: ${apiError(e)}`, error: true });
     }
   }, [templates]);
+
+  const apagarRascunho = async (t: TemplateAdmin) => {
+    setAApagar(true);
+    try {
+      await conviteApi.descartarImportado(t.id);
+      setTemplates((list) => list?.filter((x) => x.id !== t.id) ?? null);
+      setSelected((s) => { const next = new Set(s); next.delete(t.id); return next; });
+      setToast({ text: 'Rascunho apagado.' });
+    } catch (e) {
+      setToast({ text: `Não foi possível apagar: ${apiError(e)}`, error: true });
+    } finally {
+      setAApagar(false);
+      setApagar(null);
+    }
+  };
 
   const counts = useMemo(() => {
     const list = templates ?? [];
@@ -149,7 +167,12 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
                     <Toggle value={t.ativo} onChange={(on) => update([t.id], { ativo: on }, on ? 'Template ativado: já aparece aos clientes.' : 'Template desativado.')} />
                     {t.ativo ? 'Visível' : 'Oculto'}
                   </label>
-                  <button className="ed-btn sm" onClick={() => onEdit(t.id)}><LuPencil size={13} /> Editar</button>
+                  <span className="cat-card-btns">
+                    {rascunhoImportado(t) && (
+                      <button className="ed-icon-btn cat-apagar" title="Apagar rascunho" aria-label={`Apagar o rascunho ${t.nome}`} onClick={() => setApagar(t)}><LuTrash2 size={15} /></button>
+                    )}
+                    <button className="ed-btn sm" onClick={() => onEdit(t.id)}><LuPencil size={13} /> Editar</button>
+                  </span>
                 </div>
               </div>
             </article>
@@ -189,12 +212,25 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
         </TemplatePreviewModal>
       )}
 
+      {apagar && (
+        <Modal title="Apagar rascunho" onClose={() => !aApagar && setApagar(null)}>
+          <p>Apagar “{apagar.nome}”? As alterações feitas no editor também se perdem. Pode voltar a importar o convite pelo link.</p>
+          <div className="ed-modal-actions">
+            <button className="ed-btn" autoFocus onClick={() => setApagar(null)} disabled={aApagar}>Cancelar</button>
+            <button className="ed-btn cat-apagar-sim" onClick={() => apagarRascunho(apagar)} disabled={aApagar}><LuTrash2 size={15} /> {aApagar ? 'A apagar…' : 'Apagar'}</button>
+          </div>
+        </Modal>
+      )}
+
       {importar && <ImportarLinkModal onClose={() => setImportar(false)} onEdit={onEdit} onCreated={() => { conviteApi.templatesAdmin().then(setTemplates).catch(() => {}); }} />}
 
       {toast && <div className={`cat-toast${toast.error ? ' error' : ''}`} role="status">{toast.text}</div>}
     </div>
   );
 }
+
+/** Só os rascunhos importados por link se apagam: os modelos do catálogo desativam-se. */
+const rascunhoImportado = (t: TemplateAdmin) => t.origem === 'link' && !t.ativo;
 
 function TemplateDetails({ template, onUpdate, onEdit }: {
   template: TemplateAdmin;

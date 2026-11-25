@@ -139,6 +139,66 @@ export function buildNameDictionary(docs: { title: string; doc: InviteDoc }[], p
   return { names, generic, people: known, firstNames };
 }
 
+/** Títulos de convites e livros da Bíblia: nunca são nomes a retirar. */
+const TITULOS = new Set(`mapa galeria sabado domingo segunda terca quarta quinta sexta feira dias horas minutos segundos felicitacoes felicitacao
+  sugestoes monetario artigos direcoes direccoes declaracao declaracoes local agenda programa musica music background padrinhos madrinhas
+  genesis exodo levitico numeros deuteronomio josue juizes rute samuel reis cronicas esdras neemias ester jo salmo salmos proverbios eclesiastes
+  canticos cantares isaias jeremias ezequiel daniel oseias joel amos mateus marcos lucas joao atos romanos corintios galatas efesios filipenses
+  colossenses tessalonicenses timoteo hebreus tiago pedro apocalipse`.split(/\s+/));
+
+/**
+ * Nomes de pessoas que parecem estar no convite, para o admin confirmar (importação por link).
+ * fortes: títulos "A & B", nomes sozinhos num título e textos de pais, famílias e titulares.
+ */
+export function candidatosNomes(titulo: string, doc: InviteDoc, comuns: Iterable<string> = []): { fortes: string[]; fracos: string[] } {
+  const generic = new Set(comuns);
+  const bom = (t: string) => { const n = norm(t.replace(/['’]s$/, '')); return n.length >= 3 && !generic.has(n) && !NOT_NAMES.has(n) && !PLACE_WORDS.has(n) && !LEAD_WORDS.has(n) && monthOf(n) === 0; };
+  const fortes = new Map<string, string>();
+  const fracos = new Map<string, string>();
+  const limpar = (run: string) => {
+    const ts = run.trim().split(/\s+/);
+    while (ts.length && !bom(ts[0])) ts.shift();
+    while (ts.length && !bom(ts[ts.length - 1])) ts.pop();
+    return ts.join(' ');
+  };
+  const por = (m: Map<string, string>, run: string) => { const n = limpar(run); if (n) m.set(norm(n), m.get(norm(n)) ?? n); };
+  const inteiroDe = (run: string, plain: string) => limpar(run).length >= plain.replace(/[^\p{L}\s]/gu, '').trim().length - 4;
+  const dupla = (plain: string) => { const c = coupleNames(plain, generic); c?.forEach((n) => por(fortes, n)); return !!c; };
+  dupla(plainText(titulo).replace(/\s+(wedding|casamento|birthday|noivado).*$/i, ''));
+  const sozinhos = new Map<string, number>();
+  const doTitulo = new Set(plainText(titulo).split(/[^\p{L}]+/u).map(norm));
+  const locais: string[] = [];
+  for (const html of textsOf(doc)) {
+    for (const bloco of html.split(/<br\s*\/?>|<\/(?:p|div|h\d|li)>/i)) {
+      const plain = plainText(bloco).trim();
+      if (!plain) continue;
+      const ctx = textContext(plain);
+      if (ctx.music) continue;
+      if (dupla(plain)) continue;
+      for (const m of plain.matchAll(RUN_RE)) {
+        const run = m[0];
+        const ts = run.split(/\s+/).filter((t) => /^\p{Lu}/u.test(t));
+        if (ts.some((t) => PLACE_WORDS.has(norm(t)))) { locais.push(run); continue; }
+        const bons = ts.filter(bom);
+        if (!bons.length) continue;
+        // uma palavra de título sozinha, ou uma referência bíblica
+        if (bons.length === 1 && TITULOS.has(norm(bons[0])) && (inteiroDe(run, plain) || /^\s*\d/.test(plain.slice(m.index! + run.length)))) continue;
+        const inteiro = inteiroDe(run, plain);
+        if (ctx.people && (bons.length >= 2 || inteiro)) por(fortes, run);
+        else if (bons.some((t) => doTitulo.has(norm(t)))) por(fortes, run);
+        else if (inteiro && bons.length === ts.length && ts.length <= 4) sozinhos.set(limpar(run), (sozinhos.get(limpar(run)) ?? 0) + 1);
+        else if (bons.length >= 2) por(fracos, run);
+      }
+    }
+  }
+  for (const [n, k] of sozinhos) por(k >= 2 || n.split(' ').length >= 3 ? fortes : fracos, n);
+  // a mesma família: um apelido que já se sabe ser de alguém
+  const partes = new Set([...fortes.keys()].flatMap((k) => k.split(/\s+/)).filter((p) => p.length > 3));
+  for (const [k, n] of fracos) if (k.split(/\s+/).some((p) => partes.has(p))) por(fortes, n);
+  for (const k of fortes.keys()) fracos.delete(k);
+  return { fortes: [...fortes.values()], fracos: [...fracos.values()] };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Datas
 

@@ -140,6 +140,7 @@ export const conviteApi = {
   importarFicheiros: (urls: string[]) => api.post<Copias>('/admin/importar/ficheiros', { urls }).then((r) => r.data),
   importarTemplate: (body: { nome: string; categoria: string; tags: string[]; documento: InviteDoc; pacote_id: number; wp_id: number; avisos: string[] }) =>
     api.post<{ id: number; nome: string; problemas: string[] }>('/admin/importar/template', body).then((r) => r.data),
+  descartarImportado: (id: number) => api.delete<{ id: number }>(`/admin/importar/template/${id}`).then((r) => r.data),
   pacotes: () => axios.get<{ id: number; nome: string }[]>(`${import.meta.env.VITE_APP_BACKEND_URL}/api/pacotes`, { withCredentials: true }).then((r) => r.data),
 
   seccoes: (params: { tipo?: string; offset?: number; limit?: number } = {}) =>

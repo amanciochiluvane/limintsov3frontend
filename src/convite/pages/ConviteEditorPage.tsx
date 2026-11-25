@@ -249,10 +249,10 @@ function VersionsDialog({ conviteId, store, onClose }: { conviteId: number; stor
   );
 }
 
-export function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   return (
     <div className="ed ed-modal-back" style={{ display: 'grid', position: 'fixed' }} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ed-modal" role="dialog" aria-label={title}>
+      <div className={`ed-modal${wide ? ' wide' : ''}`} role="dialog" aria-label={title}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 12 }}>
           <h3>{title}</h3>
           <button className="ed-icon-btn" onClick={onClose} aria-label="Fechar"><LuX size={18} /></button>

@@ -12,7 +12,10 @@ import './catalog.css';
 
 type Status = 'todos' | 'ativos' | 'revisao';
 
-export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
+export function TemplateCatalogPage({ onBack, onEdit, onNew, importar: pedirImportar, onImportarFechado }: {
+  /** Abre logo o diálogo de importar por link. */
+  importar?: boolean;
+  onImportarFechado?: () => void;
   onBack: () => void;
   onEdit: (id: number) => void;
   onNew: () => void;
@@ -24,7 +27,8 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
   const [cat, setCat] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [previewId, setPreviewId] = useState<number | null>(null);
-  const [importar, setImportar] = useState(false);
+  const [importar, setImportar] = useState(!!pedirImportar);
+  useEffect(() => { if (pedirImportar) setImportar(true); }, [pedirImportar]);
   const [apagar, setApagar] = useState<TemplateAdmin | null>(null);
   const [aApagar, setAApagar] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
@@ -222,7 +226,7 @@ export function TemplateCatalogPage({ onBack, onEdit, onNew }: {
         </Modal>
       )}
 
-      {importar && <ImportarLinkModal onClose={() => setImportar(false)} onEdit={onEdit} onCreated={() => { conviteApi.templatesAdmin().then(setTemplates).catch(() => {}); }} />}
+      {importar && <ImportarLinkModal onClose={() => { setImportar(false); onImportarFechado?.(); }} onEdit={onEdit} onCreated={() => { conviteApi.templatesAdmin().then(setTemplates).catch(() => {}); }} />}
 
       {toast && <div className={`cat-toast${toast.error ? ' error' : ''}`} role="status">{toast.text}</div>}
     </div>

@@ -110,9 +110,9 @@ for (const [nome, opcoes] of [
 test('o admin liga e desliga o editor e o painel do cliente acompanha', async ({ estadoEditor, comoAdmin, comoCliente }) => {
   // o cartão do admin está nos detalhes do evento (o do evento de teste: pode haver outros na lista)
   const admin = await comoAdmin({ caminho: '/admin' });
-  await admin.locator('.sidebar531-item531:has-text("Eventos")').click();
-  const linha = admin.locator('tr').filter({ has: admin.locator('td', { hasText: new RegExp(`^${estadoEditor}$`) }) });
-  await linha.locator('button:has(svg[data-testid="ExpandMoreIcon"])').click();
+  await admin.locator('.adm-nav', { hasText: 'Eventos' }).click();
+  await admin.locator(`tr[data-evento="${estadoEditor}"] button[aria-label^="Ver detalhes"]`).click();
+  await expect(admin).toHaveURL(new RegExp(`/admin/eventos/${estadoEditor}$`));
   const cartao = admin.locator('.pce-card').first();
   await expect(cartao.locator('h3')).toHaveText('Convite no editor', { timeout: 30_000 });
   const interruptor = cartao.locator('.pce-switch');

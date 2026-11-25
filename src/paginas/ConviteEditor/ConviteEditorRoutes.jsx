@@ -1,5 +1,5 @@
 // Ligação entre as rotas da app e as páginas do editor de convites (em TypeScript).
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCurrentUser } from '../../hooks/useEventos';
 import { ConviteEditorPage } from '../../convite/pages/ConviteEditorPage';
 import { TemplateEditorPage } from '../../convite/pages/TemplateEditorPage';
@@ -27,8 +27,11 @@ export function TemplateEditorRoute() {
 /** Catálogo de templates (admin). */
 export function TemplateCatalogRoute() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   return (
     <TemplateCatalogPage
+      importar={params.get('importar') === '1'}
+      onImportarFechado={() => setParams({}, { replace: true })}
       onBack={() => navigate('/admin')}
       onEdit={(id) => navigate(`/admin/templates/${id}`)}
       onNew={() => navigate('/admin/templates/novo')}

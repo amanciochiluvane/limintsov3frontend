@@ -30,17 +30,6 @@ export const useImpersonateUser = () => {
   });
 };
 
-export const useUpdateSiteUrl = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, site_url }) => adminService.updateSiteUrl(id, site_url),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['evento', id]});
-      queryClient.invalidateQueries({ queryKey: ['adminEventos']});
-    },
-  });
-};
-
 export const useUpdatePacote = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -128,17 +117,6 @@ export const useDeleteUser = () => {
   });
 };
 
-export const useCreateTemplate = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: adminService.createTemplate,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['templates'] });
-    },
-  });
-};
-
 export const useTemplates = () => {
   return useQuery({
     queryKey: ['templates'],
@@ -146,84 +124,10 @@ export const useTemplates = () => {
   });
 };
 
-export const useTemplateById = (id) => {
-  return useQuery({
-    queryKey: ['template', id],
-    queryFn: () => adminService.getTemplateById(id),
-    enabled: !!id,
-  });
-};
-
-export const useUpdateTemplate = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }) => adminService.updateTemplate(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['templates'] });
-    },
-  });
-};
-
-export const useDeleteTemplate = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: adminService.deleteTemplate,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['templates'] });
-    },
-  });
-};
-
-export const useCreatePaletaSugerida = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: adminService.createPaletaSugerida,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['paletasSugeridas'] });
-    },
-  });
-};
-
-export const usePaletasSugeridas = () => {
-  return useQuery({
-    queryKey: ['paletasSugeridas'],
-    queryFn: adminService.getPaletasSugeridas,
-  });
-};
-
-export const usePaletaByEvento = (evento_id) => {
-  return useQuery({
-    queryKey: ['paletaByEvento', evento_id],
-    queryFn: () => adminService.getPaletaByEvento(evento_id),
-    enabled: !!evento_id,
-  });
-};
-
-export const useUpdatePaletaSugerida = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, paleta_sugerida }) => adminService.updatePaletaSugerida(id, paleta_sugerida),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['paletasSugeridas'] });
-    },
-  });
-};
-
-export const useDeletePaletaSugerida = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: adminService.deletePaletaSugerida,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['paletasSugeridas'] });
-    },
-  });
-};
-
 export default {
   useAdminLogin,
   useTabelas,
   useImpersonateUser,
-  useUpdateSiteUrl,
   useUpdatePacote,
   useToggleFeature,
   useAllEventos,
@@ -234,14 +138,5 @@ export default {
   useApproveUser,
   useUsersNotApproved,
   useDeleteUser,
-  useCreateTemplate,
   useTemplates,
-  useTemplateById,
-  useUpdateTemplate,
-  useDeleteTemplate,
-  useCreatePaletaSugerida,
-  usePaletasSugeridas,
-  usePaletaByEvento,
-  useUpdatePaletaSugerida,
-  useDeletePaletaSugerida,
 };

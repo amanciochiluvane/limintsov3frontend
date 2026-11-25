@@ -85,29 +85,15 @@ const NewMockupInvite = ({ iframeSrc , language,evento  }) => {
             ) : (
               <div className="phone-placeholder-NewMockupInvite">
                 <span className="placeholder-icon-NewMockupInvite"><CiCircleAlert /></span>
-                {evento?.data.pacote_id !== 23 ? (
-  // Pacote diferente de 23(crystal) → sempre mostrar mensagem com contato
-  <p>
-    {language === "pt" 
-      ? "Convite não disponível. Por favor aguarde até que fique pronto ou contacte +258 85 293 2223" 
-      : "Invitation not available. Please wait until it is ready or contact +258 85 293 2223."}
-  </p>
-) : (
-  // Pacote ID = 23 → mantém a lógica original
-  evento?.data.convite_manual ? (
-    <p>
-      {language === "pt" 
-        ? "Convite não disponível. Por favor aguarde até que fique pronto ou contacte +258 85 293 2223" 
-        : "Invitation not available. Please wait until it is ready or contact +258 85 293 2223."}
-    </p>
-  ) : (
-    <p>
-      {language === "pt" 
-        ? "Convite não disponível. Por favor selecione um template" 
-        : "Invite not available. Please select a template"}
-    </p>
-  )
-)}
+                <p>
+                  {evento?.data?.editor_ativo
+                    ? (language === "pt"
+                      ? "Ainda não há convite. Crie o seu no editor."
+                      : "There is no invitation yet. Create yours in the editor.")
+                    : (language === "pt"
+                      ? "Convite não disponível. Por favor aguarde até que fique pronto ou contacte +258 85 293 2223"
+                      : "Invitation not available. Please wait until it is ready or contact +258 85 293 2223.")}
+                </p>
                   </div>
             )}
           </div>

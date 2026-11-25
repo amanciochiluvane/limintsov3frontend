@@ -412,8 +412,8 @@ const WhatsAppTemplateManager = ({ pacotes = [] }) => {
 
   const tabs = [
     { key: 'templates', label: 'Templates' },
-    { key: 'pacotes',   label: 'Defaults por pacote' },
-    { key: 'evento',    label: 'Override por evento' },
+    { key: 'pacotes',   label: 'Padrão por pacote' },
+    { key: 'evento',    label: 'Exceções por evento' },
   ];
 
   const grouped = templates.reduce((acc, t) => {
@@ -544,13 +544,13 @@ const WhatsAppTemplateManager = ({ pacotes = [] }) => {
             {selectedEventoId ? (
               <AssociationPanel
                 key={selectedEventoId}
-                title={`Override — ${eventoSelecionado?.user_email || `Evento #${selectedEventoId}`}`}
+                title={`Exceção — ${eventoSelecionado?.user_email || `Evento #${selectedEventoId}`}`}
                 subtitle="Substitui os defaults do pacote. Tem prioridade máxima."
                 id={selectedEventoId}
                 mode="evento"
               />
             ) : (
-              <EmptyState message="Selecciona um evento para configurar o override." />
+              <EmptyState message="Selecciona um evento para configurar a exceção." />
             )}
           </div>
         )}

@@ -1,34 +1,43 @@
-// Atalhos de teclado do editor.
+// Atalhos de teclado do editor. As ações são as mesmas do menu do botão direito (actions.ts).
 import { useEffect } from 'react';
 import type { Node } from '../../documento/schema';
-import { isContainer } from '../../documento/schema';
-import { cloneSubtree } from '../../documento/factory';
 import { resolveFrame } from '../../documento/responsive';
-import { deleteNodes, duplicateNodes, groupIntoContainer, insertNodes, setFrame, transactLocal } from '../state/ops';
+import { setFrame, transactLocal } from '../state/ops';
 import type { EditorStore } from '../state/store';
+import { alignSelection, distributeSelection, type AlignKind } from '../canvas/align';
+import {
+  CLIPBOARD_MIME, changeOrder, copySelection, copyStyle, deleteSelection, duplicateSelection, groupSelection, pasteNodes,
+  pasteStyleAction, renameSelection, selectAll, toggleHidden, toggleLock, ungroupSelection,
+} from './actions';
 
-const CLIPBOARD_MIME = 'application/x-limintso-convite';
-
-const isTyping = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null;
-  return !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
-};
+/** Está a escrever num campo: as teclas são do campo, não do editor. */
+function isTypingTarget(t: EventTarget | null) {
+  const el = t as HTMLElement | null;
+  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+}
 
 export function useShortcuts(store: EditorStore) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e)) return;
+      if (isTypingTarget(e.target)) return;
       const st = store.getState();
       if (st.previewOpen) { if (e.key === 'Escape') st.setPreviewOpen(false); return; }
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
+      // letras pela tecla física: funciona com qualquer disposição do teclado (e com Alt)
+      const letter = e.code.startsWith('Key') ? e.code.slice(3).toLowerCase() : key;
       const sel = st.selection;
+      const run = (fn: () => void) => { e.preventDefault(); fn(); };
 
-      if (mod && key === 'z') { e.preventDefault(); return e.shiftKey ? st.redo() : st.undo(); }
-      if (mod && key === 'y') { e.preventDefault(); return st.redo(); }
-      if (mod && (key === '=' || key === '+')) { e.preventDefault(); return st.setZoom(st.zoom * 1.2); }
-      if (mod && key === '-') { e.preventDefault(); return st.setZoom(st.zoom / 1.2); }
-      if (mod && key === '0') { e.preventDefault(); return st.setZoom(1, true); }
+      // com o menu aberto, as teclas são do menu
+      if (st.contextMenu) { if (key === 'escape') st.openContextMenu(null); return; }
+      if (mod && !e.altKey && letter === 'z') return run(() => (e.shiftKey ? st.redo() : st.undo()));
+      if (mod && !e.altKey && letter === 'y') return run(st.redo);
+      if (mod && (key === '=' || key === '+')) return run(() => st.setZoom(st.zoom * 1.2));
+      if (mod && key === '-') return run(() => st.setZoom(st.zoom / 1.2));
+      if (mod && key === '0') return run(() => st.setZoom(1, true));
+      if (mod && !e.altKey && letter === 'a') return run(() => selectAll(st));
+      if (mod && e.altKey && letter === 'v' && sel.length) return run(() => pasteStyleAction(st));
 
       if (key === 'escape') {
         if (st.editingTextId) return st.setEditingText(null);
@@ -37,26 +46,27 @@ export function useShortcuts(store: EditorStore) {
       }
       if (sel.length === 0) return;
 
-      if (key === 'delete' || key === 'backspace') {
-        e.preventDefault();
-        const deletable = sel.filter((id) => !st.doc.nodes[id]?.locked);
-        deleteNodes(st.ydoc, st.doc, deletable);
-        return;
+      if (key === 'delete' || key === 'backspace') return run(() => deleteSelection(st));
+      if (key === 'f2') return run(() => renameSelection(st));
+      if (mod && e.altKey && letter === 'c') return run(() => copyStyle(st));
+      if (mod && !e.altKey && letter === 'd') return run(() => duplicateSelection(st));
+      if (mod && !e.altKey && letter === 'g') return run(() => (e.shiftKey ? ungroupSelection(st) : groupSelection(st)));
+      if (mod && e.shiftKey && letter === 'l') return run(() => toggleLock(st));
+      if (mod && e.shiftKey && letter === 'h') return run(() => toggleHidden(st));
+      if (mod && (key === 'arrowup' || key === 'arrowdown')) {
+        const up = key === 'arrowup';
+        return run(() => changeOrder(st, e.shiftKey ? (up ? 'front' : 'back') : up ? 'up' : 'down'));
       }
-      if (mod && key === 'd') { e.preventDefault(); return st.select(duplicateNodes(st.ydoc, st.doc, sel)); }
-      if (mod && key === 'g') {
-        e.preventDefault();
-        const id = groupIntoContainer(st.ydoc, st.doc, sel);
-        if (id) st.select([id]);
-        return;
+      // alinhar (Alt+letra, como no Figma); com Ctrl (ou AltGr) não: são outros atalhos ou carateres
+      if (e.altKey && !mod) {
+        if (e.shiftKey && (letter === 'h' || letter === 'v')) return run(() => distributeSelection(st, letter));
+        const kind = ({ a: 'left', h: 'hcenter', d: 'right', w: 'top', v: 'vcenter', s: 'bottom' } as Record<string, AlignKind>)[letter];
+        if (kind && !e.shiftKey) return run(() => alignSelection(st, kind));
       }
-      if (key === 'enter' && sel.length === 1 && st.doc.nodes[sel[0]]?.type === 'text') {
-        e.preventDefault();
-        return st.setEditingText(sel[0]);
-      }
+      if (key === 'enter' && sel.length === 1 && st.doc.nodes[sel[0]]?.type === 'text') return run(() => st.setEditingText(sel[0]));
 
       // setas: move elementos livres (1 px, ou 10 px com Shift)
-      if (key.startsWith('arrow')) {
+      if (key.startsWith('arrow') && !mod) {
         const free = sel.map((id) => st.doc.nodes[id]).filter((n): n is Node => !!n && n.position === 'free' && !!n.frame && !n.locked);
         if (free.length === 0) return;
         e.preventDefault();
@@ -74,25 +84,18 @@ export function useShortcuts(store: EditorStore) {
       }
     };
 
-    // copiar/colar: entre convites (área de transferência do sistema) e dentro do mesmo
-    const onCopy = (e: ClipboardEvent) => {
+    // copiar/cortar/colar: também entre convites (área de transferência do sistema)
+    const onCopy = (e: ClipboardEvent, cut = false) => {
       if (isTypingTarget(e.target)) return;
       const st = store.getState();
-      if (st.selection.length === 0) return;
-      const nodes: Record<string, Node> = {};
-      const collect = (id: string) => {
-        const n = st.doc.nodes[id];
-        if (!n) return;
-        nodes[id] = n;
-        if (isContainer(n)) n.children.forEach(collect);
-      };
-      st.selection.forEach(collect);
-      const payload = { roots: st.selection, nodes };
-      st.setClipboard(payload);
-      e.clipboardData?.setData(CLIPBOARD_MIME, JSON.stringify(payload));
-      e.clipboardData?.setData('text/plain', `${st.selection.length} elemento(s) do convite`);
+      const clip = copySelection(st);
+      if (!clip) return;
+      e.clipboardData?.setData(CLIPBOARD_MIME, JSON.stringify(clip));
+      e.clipboardData?.setData('text/plain', `${clip.roots.length} elemento(s) do convite`);
       e.preventDefault();
+      if (cut) deleteSelection(st);
     };
+    const onCut = (e: ClipboardEvent) => onCopy(e, true);
 
     const onPaste = (e: ClipboardEvent) => {
       if (isTypingTarget(e.target)) return;
@@ -102,57 +105,18 @@ export function useShortcuts(store: EditorStore) {
       if (raw) {
         try { clip = JSON.parse(raw) as typeof st.clipboard; } catch { return; }
       }
-      if (!clip || !Array.isArray(clip.roots) || !clip.nodes || clip.roots.some((r) => !clip!.nodes[r])) return;
-      e.preventDefault();
-      const target = st.selection.length === 1 ? st.doc.nodes[st.selection[0]] : undefined;
-      const created: string[] = [];
-      transactLocal(st.ydoc, () => {
-        for (const rootId of clip.roots) {
-          const copy = cloneSubtree(clip.nodes, rootId);
-          const root = copy.nodes[copy.rootId];
-          let parentId: string | null;
-          let index: number | undefined;
-          if (root.type === 'section') {
-            parentId = null;
-            index = target ? st.doc.root.indexOf(sectionOfTarget(st.doc, target)) + 1 : undefined;
-          } else if (target && isContainer(target)) {
-            parentId = target.id;
-          } else if (target?.parent) {
-            parentId = target.parent;
-            const siblings = (st.doc.nodes[target.parent] as Node & { children: string[] }).children;
-            index = siblings.indexOf(target.id) + 1;
-          } else {
-            parentId = st.visibleSectionId ?? st.doc.root[0];
-          }
-          if (root.position === 'free' && parentId && st.doc.nodes[parentId]?.type !== 'section') {
-            parentId = sectionOfTarget(st.doc, st.doc.nodes[parentId]);
-            index = undefined;
-          }
-          insertNodes(st.ydoc, copy.nodes, copy.rootId, parentId, index);
-          created.push(copy.rootId);
-        }
-      });
-      st.select(created);
+      if (pasteNodes(st, clip)) e.preventDefault();
     };
 
     window.addEventListener('keydown', onKey);
     document.addEventListener('copy', onCopy);
+    document.addEventListener('cut', onCut);
     document.addEventListener('paste', onPaste);
     return () => {
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('copy', onCopy);
+      document.removeEventListener('cut', onCut);
       document.removeEventListener('paste', onPaste);
     };
   }, [store]);
-}
-
-function isTypingTarget(t: EventTarget | null) {
-  const el = t as HTMLElement | null;
-  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA'].includes(el.tagName));
-}
-
-function sectionOfTarget(doc: { nodes: Record<string, Node> }, n: Node): string {
-  let cur: Node | undefined = n;
-  while (cur && cur.type !== 'section') cur = cur.parent ? doc.nodes[cur.parent] : undefined;
-  return cur?.id ?? n.id;
 }

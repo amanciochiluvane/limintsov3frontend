@@ -240,7 +240,7 @@ export function useResolvedColor(value: string | undefined) {
 
 const TOKEN_LABEL: Record<string, string> = { primary: 'Principal', secondary: 'Secundária', accent: 'Destaque', text: 'Texto', muted: 'Suave', background: 'Fundo' };
 
-export function ColorField({ value, onChange, allowEmpty = true }: { value: string | undefined; onChange: (v: string | undefined) => void; allowEmpty?: boolean }) {
+export function ColorField({ value, onChange, allowEmpty = true, compact }: { value: string | undefined; onChange: (v: string | undefined) => void; allowEmpty?: boolean; compact?: boolean }) {
   const colors = useEditor((s) => s.doc.theme.colors);
   const resolved = useResolvedColor(value);
   const pop = usePopover();
@@ -252,9 +252,11 @@ export function ColorField({ value, onChange, allowEmpty = true }: { value: stri
       <button ref={pop.anchor} className="ed-swatch" onClick={() => pop.setOpen(!pop.open)} title="Escolher cor">
         <span style={{ background: resolved ?? 'transparent' }} />
       </button>
-      <span style={{ flex: 1, minWidth: 0, color: 'var(--ed-text-2)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {value ? (value.startsWith('$') ? `Tema · ${TOKEN_LABEL[value.slice(1)] ?? value}` : value) : 'Sem cor'}
-      </span>
+      {!compact && (
+        <span style={{ flex: 1, minWidth: 0, color: 'var(--ed-text-2)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {value ? (value.startsWith('$') ? `Tema · ${TOKEN_LABEL[value.slice(1)] ?? value}` : value) : 'Sem cor'}
+        </span>
+      )}
       {pop.open && createPortal(
         <div className="ed ed-popover" style={{ top: pop.pos.top, left: pop.pos.left, inset: 'auto', position: 'fixed', display: 'block' }}>
           <div className="ed-group-title" style={{ margin: '0 0 8px' }}>Cores do tema</div>

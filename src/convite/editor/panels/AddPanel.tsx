@@ -1,9 +1,11 @@
 // Painel "Adicionar": elementos, secções prontas, decorações e imagens.
 import { useEffect, useMemo, useState } from 'react';
-import { LuSearch, LuUpload } from 'react-icons/lu';
-import { apiError, conviteApi, type AssetDTO, type SeccoesPagina } from '../../api';
+import { LuPencil, LuSearch, LuTrash2, LuUpload } from 'react-icons/lu';
+import { apiError, conviteApi, type AssetDTO, type SeccaoGuardada, type SeccoesPagina } from '../../api';
 import { cloneSubtree, createNode } from '../../documento/factory';
 import type { InviteDoc, Node } from '../../documento/schema';
+import { isContainer } from '../../documento/schema';
+import { layerTitle } from '../state/names';
 import { InviteRenderer } from '../../render/InviteRenderer';
 import { BUILTIN_DECORATIONS, DECORATION_CATEGORIES, insertColors, type BuiltinDecoration } from '../library/decorations';
 import { ELEMENT_GROUPS } from '../library/elements';
@@ -38,7 +40,7 @@ export function AddPanel() {
   return (
     <>
       <div className="ed-panel-head">Adicionar</div>
-      <div className="ed-tabs">
+      <div className="ed-tabs fill">
         {TABS.map((t) => <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setAddTab(t.key)}>{t.label}</button>)}
       </div>
       <div className="ed-panel-body">
@@ -78,20 +80,154 @@ function ElementTile({ item }: { item: (typeof ELEMENT_GROUPS)[number]['items'][
 }
 
 function SectionsTab() {
-  const [source, setSource] = useState<'basicas' | 'modelos'>('basicas');
+  const saving = useEditor((s) => s.savingSectionId);
+  const [source, setSource] = useState<'basicas' | 'modelos' | 'guardadas'>(saving ? 'guardadas' : 'basicas');
+  useEffect(() => { if (saving) setSource('guardadas'); }, [saving]);
   return (
     <>
       <div className="ed-seg ed-seg-block" role="tablist" aria-label="Origem das secções">
         <button className={source === 'basicas' ? 'on' : ''} onClick={() => setSource('basicas')}>Básicas</button>
-        <button className={source === 'modelos' ? 'on' : ''} onClick={() => setSource('modelos')}>Dos modelos</button>
+        <button className={source === 'modelos' ? 'on' : ''} onClick={() => setSource('modelos')}>Modelos</button>
+        <button className={source === 'guardadas' ? 'on' : ''} onClick={() => setSource('guardadas')}>Guardadas</button>
       </div>
-      {source === 'basicas'
-        ? (
-          <div className="ed-sections">
-            {SECTION_PRESETS.map((p) => <BasicSection key={p.key} preset={p} />)}
+      {source === 'basicas' && (
+        <div className="ed-sections">
+          {SECTION_PRESETS.map((p) => <BasicSection key={p.key} preset={p} />)}
+        </div>
+      )}
+      {source === 'modelos' && <TemplateSections />}
+      {source === 'guardadas' && <SavedSections />}
+    </>
+  );
+}
+
+/** A secção com tudo o que está dentro, pronta a guardar (só os nós dela). */
+function sectionSubtree(doc: InviteDoc, id: string) {
+  const nodes: Record<string, Node> = {};
+  const visit = (nid: string) => {
+    const n = doc.nodes[nid];
+    if (!n) return;
+    nodes[nid] = nid === id ? ({ ...n, parent: null } as Node) : n;
+    if (isContainer(n)) n.children.forEach(visit);
+  };
+  visit(id);
+  return nodes;
+}
+
+/** Secções que a pessoa guardou (a equipa partilha uma lista), para usar em qualquer convite. */
+function SavedSections() {
+  const store = useEditorStore();
+  const ydoc = useEditor((s) => s.ydoc);
+  const savingId = useEditor((s) => s.savingSectionId);
+  const selectedSection = useEditor((s) => (s.selection.length === 1 && s.doc.nodes[s.selection[0]]?.type === 'section' ? s.selection[0] : null));
+  const [items, setItems] = useState<SeccaoGuardada[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState<{ id: number; nome: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    conviteApi.seccoesGuardadas()
+      .then((d) => { if (alive) setItems(d); })
+      .catch((e) => { if (alive) { setError(apiError(e)); setItems([]); } });
+    return () => { alive = false; };
+  }, []);
+
+  // ao pedir para guardar, o nome começa com o nome da camada
+  useEffect(() => {
+    if (!savingId) return;
+    const st = store.getState();
+    setName(layerTitle(st.doc, savingId, st.context).slice(0, 80));
+  }, [savingId, store]);
+
+  const save = async () => {
+    const st = store.getState();
+    const id = st.savingSectionId;
+    if (!id || !name.trim() || !st.doc.nodes[id]) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await conviteApi.guardarSeccao({ nome: name.trim(), root_id: id, nodes: sectionSubtree(st.doc, id), custom_fonts: st.doc.customFonts ?? [] });
+      setItems((cur) => [saved, ...(cur ?? [])]);
+      st.setSavingSection(null);
+    } catch (e) {
+      setError(apiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rename = async () => {
+    const r0 = renaming;
+    setRenaming(null);
+    if (!r0 || !r0.nome.trim()) return;
+    try {
+      const r = await conviteApi.renomearSeccao(r0.id, r0.nome.trim());
+      setItems((cur) => (cur ?? []).map((it) => (it.id === r.id ? { ...it, nome: r.nome } : it)));
+    } catch (e) { setError(apiError(e)); }
+  };
+
+  const remove = async (it: SeccaoGuardada) => {
+    if (!window.confirm(`Apagar a secção guardada "${it.nome}"? Os convites onde já foi usada não mudam.`)) return;
+    try {
+      await conviteApi.apagarSeccao(it.id);
+      setItems((cur) => (cur ?? []).filter((x) => x.id !== it.id));
+    } catch (e) { setError(apiError(e)); }
+  };
+
+  return (
+    <>
+      {savingId ? (
+        <div className="ed-save-section">
+          <div style={{ fontWeight: 600, fontSize: 12.5 }}>Guardar secção para outros convites</div>
+          <input className="ed-input" autoFocus value={name} maxLength={80} placeholder="Nome (ex.: Capa com flores)" aria-label="Nome da secção"
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') store.getState().setSavingSection(null); }} />
+          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+            <button className="ed-btn sm" onClick={() => store.getState().setSavingSection(null)}>Cancelar</button>
+            <button className="ed-btn primary sm" disabled={busy || !name.trim()} onClick={save}>{busy ? 'A guardar…' : 'Guardar'}</button>
           </div>
-        )
-        : <TemplateSections />}
+        </div>
+      ) : (
+        <button className="ed-btn" style={{ marginTop: 10, width: '100%' }} disabled={!selectedSection}
+          title={selectedSection ? undefined : 'Selecione uma secção na tela'}
+          onClick={() => { if (selectedSection) store.getState().setSavingSection(selectedSection); }}>
+          Guardar a secção selecionada
+        </button>
+      )}
+      <div className="ed-sections">
+        {items?.map((it) => (
+          <div key={it.id}>
+            <SectionThumb
+              name={it.nome}
+              height={160}
+              customFonts={it.custom_fonts}
+              preview={{ rootId: it.root_id, nodes: it.nodes }}
+              build={() => {
+                const sub = cloneSubtree(it.nodes, it.root_id);
+                sub.nodes[sub.rootId] = { ...sub.nodes[sub.rootId], parent: null } as Node;
+                addCustomFonts(ydoc, it.custom_fonts);
+                return sub;
+              }}
+            />
+            {renaming?.id === it.id ? (
+              <input className="ed-input" autoFocus value={renaming.nome} maxLength={80} aria-label="Novo nome" style={{ marginTop: 4 }}
+                onChange={(e) => setRenaming({ id: it.id, nome: e.target.value })} onBlur={rename}
+                onKeyDown={(e) => { if (e.key === 'Enter') rename(); if (e.key === 'Escape') setRenaming(null); }} />
+            ) : (
+              <div className="ed-preset-actions">
+                <button className="ed-icon-btn sm" title="Mudar o nome" aria-label={`Mudar o nome de ${it.nome}`} onClick={() => setRenaming({ id: it.id, nome: it.nome })}><LuPencil size={13} /></button>
+                <button className="ed-icon-btn sm" title="Apagar" aria-label={`Apagar ${it.nome}`} onClick={() => remove(it)}><LuTrash2 size={13} /></button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {items === null && <div className="ed-empty">A carregar as secções guardadas…</div>}
+      {items?.length === 0 && !error && <div className="ed-empty">Ainda não guardou secções. Clique com o botão direito numa secção e escolha "Guardar secção para outros convites".</div>}
+      {error && <div className="ed-empty">{error}</div>}
+      <div className="ed-hint">As secções guardadas ficam com as cores e as fontes do tema de cada convite onde forem usadas.</div>
     </>
   );
 }
@@ -290,7 +426,7 @@ function DecoTile({ name, preview, make }: { name: string; preview: React.ReactN
 function UploadsTab() {
   const store = useEditorStore();
   const pick = usePickImage();
-  const galeria = useEditor((s) => s.context.evento?.galeria ?? []);
+  const galeria = useEditor((s) => s.context.evento?.galeria) ?? NO_PHOTOS;
   const addImage = (src: string) => {
     const n = createNode('image', { props: { src } });
     insertSubtree(store, { rootId: n.id, nodes: { [n.id]: n } });
@@ -320,3 +456,5 @@ function GalleryTile({ src }: { src: string }) {
   }));
   return <button className="ed-deco" {...handlers} style={{ padding: 0, background: `#eee url("${src}") center / cover` }} aria-label="Adicionar foto" />;
 }
+
+const NO_PHOTOS: string[] = [];

@@ -1,6 +1,8 @@
 // Painel de tema: cores e fontes partilhadas por todo o convite.
-import type { Theme } from '../../documento/schema';
-import { setTheme } from '../state/ops';
+import { useEffect, useState } from 'react';
+import { LuTrash2 } from 'react-icons/lu';
+import type { SavedStyle, Theme } from '../../documento/schema';
+import { deleteSavedStyle, renameSavedStyle, setTheme } from '../state/ops';
 import { useEditor, useEditorStore } from '../state/store';
 import { ColorField, FontField, Group, Row } from '../inspector/controls';
 import { useGoogleFonts } from '../../render/fonts';
@@ -66,6 +68,7 @@ export function ThemePanel() {
             ))}
           </div>
         </Group>
+        <SavedStyles />
         <Group title="Fontes">
           <Row label="Títulos"><FontField value={theme.fonts.heading} onChange={(f) => f && !f.startsWith('$') && set({ ...theme, fonts: { ...theme.fonts, heading: f } })} /></Row>
           <Row label="Texto"><FontField value={theme.fonts.body} onChange={(f) => f && !f.startsWith('$') && set({ ...theme, fonts: { ...theme.fonts, body: f } })} /></Row>
@@ -75,3 +78,38 @@ export function ThemePanel() {
     </>
   );
 }
+
+/** Estilos guardados deste convite: mudar o nome e apagar (aplicam-se no separador Estilo). */
+function SavedStyles() {
+  const styles = useEditor((s) => s.doc.styles) ?? NO_STYLES;
+  const nodes = useEditor((s) => s.doc.nodes);
+  return (
+    <Group title="Estilos guardados" defaultOpen={styles.length > 0}>
+      {styles.length === 0
+        ? <div className="ed-hint" style={{ marginTop: 0 }}>Ainda não há estilos. Selecione um texto ou botão e, em Estilo › Estilo guardado, guarde a aparência dele.</div>
+        : (
+          <div className="ed-style-list">
+            {styles.map((st) => <SavedStyleItem key={st.id} style={st} uses={Object.values(nodes).filter((n) => n.styleRef === st.id).length} />)}
+          </div>
+        )}
+    </Group>
+  );
+}
+
+function SavedStyleItem({ style, uses }: { style: SavedStyle; uses: number }) {
+  const store = useEditorStore();
+  const [name, setName] = useState(style.name);
+  useEffect(() => setName(style.name), [style.name]);
+  const commit = () => { if (name.trim() && name.trim() !== style.name) renameSavedStyle(store.getState().ydoc, style.id, name); else setName(style.name); };
+  return (
+    <div className="ed-style-item">
+      <input className="ed-input" value={name} maxLength={40} aria-label="Nome do estilo" onChange={(e) => setName(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setName(style.name); } }} />
+      <span className="uses">{uses} em uso</span>
+      <button className="ed-icon-btn sm" title="Apagar o estilo (os elementos ficam como estão)" aria-label={`Apagar ${style.name}`}
+        onClick={() => { const st = store.getState(); deleteSavedStyle(st.ydoc, st.doc, style.id); }}><LuTrash2 size={14} /></button>
+    </div>
+  );
+}
+
+const NO_STYLES: SavedStyle[] = [];

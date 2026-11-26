@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { CircularProgress, Box } from '@mui/material';
+import Carregando from './Carregando';
 import { useAdminUser } from '../hooks/useAdmin'; 
 
 const AdminRoute = ({ children }) => {
@@ -12,16 +12,7 @@ const AdminRoute = ({ children }) => {
 
  
   if (isLoading) {
-    return (
-      <Box
-        display="flex"
-        justifyContent="center"
-        alignItems="center"
-        minHeight="100vh"
-      >
-       <CircularProgress sx={{ color: "#e9be5d" }} />
-      </Box>
-    );
+    return <Carregando />;
   }
 
 

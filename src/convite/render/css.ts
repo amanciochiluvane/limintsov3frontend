@@ -266,6 +266,9 @@ export function usedFonts(doc: InviteDoc): string[] {
       const f = n.style[bp]?.fontFamily;
       if (f && !f.startsWith('$')) set.add(f);
     }
+    if (n.type === 'rsvp' || n.type === 'guestbook') {
+      for (const p of Object.values(n.props.parts ?? {})) if (p?.fontFamily && !p.fontFamily.startsWith('$')) set.add(p.fontFamily);
+    }
     if (n.type === 'text') {
       for (const m of n.props.html.matchAll(/font-family:\s*['"]?([^;'"]+)/g)) set.add(m[1].trim());
     }

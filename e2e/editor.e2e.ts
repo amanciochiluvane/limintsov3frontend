@@ -19,7 +19,7 @@ test('inserir e estilizar um título, com gravação automática', async ({ conv
   await expect(textos).toHaveCount(antes + 1);
   await expect(page.locator('.ed-sel-box')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Estilo' }).click();
+  await page.getByRole('button', { name: 'Estilo', exact: true }).click();
   const tamanho = page.locator('.ed-row', { hasText: 'Tamanho' }).locator('input').first();
   await tamanho.fill('56');
   await tamanho.press('Enter');
@@ -131,7 +131,7 @@ test('secções dos modelos: inserir uma e desfazer', async ({ conviteCliente, c
   const page = await comoCliente({ caminho: '/convite/editor' });
   await esperarEditor(page);
   await abrirAdicionar(page, 'Secções');
-  await page.locator('.ed-seg-block button:has-text("Dos modelos")').click();
+  await page.locator('.ed-seg-block button:has-text("Modelos")').click();
   const presets = page.locator('.ed-sections .ed-preset');
   await expect(presets.first()).toBeVisible({ timeout: 30_000 });
 

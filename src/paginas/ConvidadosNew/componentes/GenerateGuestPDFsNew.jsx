@@ -3,9 +3,6 @@ import { useSendConvidadoInvitePDF } from "../../../hooks/useConvidados";
 import { useProtagonistas } from "../../../hooks/useProtagonistas";
 import { useState } from "react";
 import { toast } from "react-hot-toast";
-import { jsPDF } from "jspdf";
-import JSZip from "jszip";
-import { saveAs } from "file-saver";
 import QRCode from "qrcode";
 import "./GenerateGuestPDFsNew.css";
 import { motion } from "framer-motion";
@@ -215,6 +212,7 @@ const getDefaultMessage = (nome, conviteUrl, protagonistas, evento, guest, tipoE
 const buildPDFDoc = async (guest, conviteUrl, protagonistas, evento, tipoEvento, language) => {
   const paragraphs = getDefaultMessage(guest.nome, conviteUrl, protagonistas, evento, guest, tipoEvento, language);
 
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [217.68, 387.31] });
 
   await initializeFonts(doc);
@@ -312,6 +310,7 @@ export default function GenerateGuestPDFs({ eventoId, tipoEvento, siteUrl, guest
 
   const generatePDFs = async () => {
     setLoading(true);
+    const [{ default: JSZip }, { saveAs }] = await Promise.all([import("jszip"), import("file-saver")]);
     const zip = new JSZip();
     const folder = zip.folder('Convites');
 

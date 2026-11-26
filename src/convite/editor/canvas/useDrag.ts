@@ -108,7 +108,10 @@ export function useDrag({ store, artboard }: Ctx) {
         guides: snap.guides.map((g) => ({ ...g, pos: g.pos + (g.axis === 'v' ? main.section.x : main.section.y), from: g.from + (g.axis === 'v' ? main.section.y : main.section.x), to: g.to + (g.axis === 'v' ? main.section.y : main.section.x) })),
         label: { x: main.section.x + box.x + snap.dx, y: main.section.y + box.y + snap.dy + f0.h + 8, text: `${Math.round(box.x + snap.dx)} × ${Math.round(box.y + snap.dy)}` },
       });
-    }, () => {});
+    }, () => {
+      // clique sem arrastar num de vários selecionados: fica só esse (como no Figma)
+      if (!moved && store.getState().selection.length > 1) store.getState().select([id]);
+    });
   }, [store, run]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Redimensionar um elemento livre pelos eixos do próprio elemento (respeita a rotação). */
@@ -192,6 +195,7 @@ export function useDrag({ store, artboard }: Ctx) {
       cancelAnimationFrame(frame);
       if (el) el.style.opacity = '';
       if (dragging && target) moveNode(store.getState().ydoc, id, target.parentId, target.index);
+      if (!dragging && store.getState().selection.length > 1) store.getState().select([id]);
     });
   }, [store, run, artboard]);
 

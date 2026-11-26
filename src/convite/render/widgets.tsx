@@ -1,5 +1,6 @@
 // Blocos com comportamento: contagem decrescente, mapa, vídeo, galeria e confirmação de presença.
 import { useEffect, useState } from 'react';
+import { partCss, RSVP_DEFAULT_TEXTS, textOr } from './parts';
 import type { NodeOf } from '../documento/schema';
 import { applyVariables, type InviteContext } from '../documento/variables';
 
@@ -152,6 +153,10 @@ export function Rsvp({ node, handler, interactive, ctx }: { node: NodeOf<'rsvp'>
   const [people, setPeople] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const state = handler?.state;
+  const parts = props.parts ?? {};
+  // os textos aceitam variáveis (ex.: o nome do convidado); sem convidado ficam vazias
+  const vars = (t: string) => (ctx ? applyVariables(t, ctx, interactive ? 'empty' : 'sample') : t);
+  const t = (k: keyof typeof RSVP_DEFAULT_TEXTS) => vars(textOr(RSVP_DEFAULT_TEXTS, props.texts, k));
 
   useEffect(() => {
     if (state?.maxPeople) setPeople(state.confirmedPeople || state.maxPeople);
@@ -164,46 +169,46 @@ export function Rsvp({ node, handler, interactive, ctx }: { node: NodeOf<'rsvp'>
     try {
       await handler.submit(attending, people);
     } catch {
-      setError('Não foi possível registar a resposta. Tente novamente.');
+      setError(t('error'));
     } finally {
       setBusy(false);
     }
   };
 
-  const style = props.accentColor ? ({ ['--inv-rsvp-accent' as string]: props.accentColor.startsWith('$') ? `var(--inv-c-${props.accentColor.slice(1)})` : props.accentColor }) : undefined;
+  const accent = props.accentColor ? ({ ['--inv-rsvp-accent' as string]: props.accentColor.startsWith('$') ? `var(--inv-c-${props.accentColor.slice(1)})` : props.accentColor }) : undefined;
   const answered = state && state.status !== 'Pendente';
+  const card = props.variant === 'card';
+  const confirmedText = state?.confirmedPeople && state.confirmedPeople > 1 ? t('confirmedMany').replace(/\{n\}/g, String(state.confirmedPeople)) : t('confirmed');
+  const subtitle = state === null && interactive ? t('noGuest') : t('subtitle');
 
   return (
-    <div className={props.variant === 'card' ? 'inv-rsvp-card' : ''} style={style}>
-      {/* o título aceita variáveis (ex.: o nome do convidado); fica vazio se não houver convidado */}
-      <div className="inv-rsvp-title">{ctx ? applyVariables(props.title, ctx, interactive ? 'empty' : 'sample') : props.title}</div>
+    <div className={card ? 'inv-rsvp-card' : ''} style={{ ...accent, ...partCss(parts.card) }} data-part="card">
+      <div className="inv-rsvp-title" style={partCss(parts.title)} data-part="title">{vars(props.title)}</div>
       {answered ? (
         <>
-          <div className="inv-rsvp-done">
-            {state.status === 'Confirmado'
-              ? `Presença confirmada${state.confirmedPeople && state.confirmedPeople > 1 ? ` para ${state.confirmedPeople} pessoas` : ''}. Obrigado!`
-              : 'Lamentamos que não possa estar presente.'}
+          <div className="inv-rsvp-done" style={partCss(parts.done)} data-part="done">
+            {state.status === 'Confirmado' ? confirmedText : t('declined')}
           </div>
           <div className="inv-rsvp-actions" style={{ marginTop: 16 }}>
-            <button type="button" className="inv-rsvp-btn" disabled={busy} onClick={() => send(state.status !== 'Confirmado')}>
-              {state.status === 'Confirmado' ? 'Afinal não posso ir' : 'Afinal vou'}
+            <button type="button" className="inv-rsvp-btn" style={partCss(parts.buttonSecondary)} data-part="buttonSecondary" disabled={busy} onClick={() => send(state.status !== 'Confirmado')}>
+              {state.status === 'Confirmado' ? t('changeToNo') : t('changeToYes')}
             </button>
           </div>
         </>
       ) : (
         <>
-          <div className="inv-rsvp-sub">{state === null && interactive ? 'Abra o convite pelo link que recebeu para confirmar.' : 'Por favor, confirme a sua presença através das opções abaixo:'}</div>
+          {subtitle && <div className="inv-rsvp-sub" style={partCss(parts.subtitle)} data-part="subtitle">{subtitle}</div>}
           {state && state.maxPeople > 1 && (
-            <label className="inv-rsvp-people">
-              Número de pessoas
+            <label className="inv-rsvp-people" style={partCss(parts.people)} data-part="people">
+              {t('people')}
               <select value={people} onChange={(e) => setPeople(Number(e.target.value))} disabled={busy}>
                 {Array.from({ length: state.maxPeople }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
           )}
           <div className="inv-rsvp-actions">
-            <button type="button" className="inv-rsvp-btn primary" disabled={busy || (interactive && !state)} onClick={() => send(true)}>Confirmar presença</button>
-            <button type="button" className="inv-rsvp-btn" disabled={busy || (interactive && !state)} onClick={() => send(false)}>Recusar convite</button>
+            <button type="button" className="inv-rsvp-btn primary" style={partCss(parts.button)} data-part="button" disabled={busy || (interactive && !state)} onClick={() => send(true)}>{t('confirm')}</button>
+            {t('decline') && <button type="button" className="inv-rsvp-btn" style={partCss(parts.buttonSecondary)} data-part="buttonSecondary" disabled={busy || (interactive && !state)} onClick={() => send(false)}>{t('decline')}</button>}
           </div>
         </>
       )}

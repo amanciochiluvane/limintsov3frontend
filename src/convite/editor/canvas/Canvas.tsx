@@ -1,14 +1,17 @@
 // Tela do editor: prancheta com a largura do aparelho escolhido, zoom (ajuste automático,
 // Ctrl+roda, pinça) e todas as interações de seleção e arrasto.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Breakpoint, NodeOf } from '../../documento/schema';
+import { isContainer } from '../../documento/schema';
 import { BREAKPOINT_CANVAS } from '../../documento/schema';
 import { InviteRenderer, type Common } from '../../render/InviteRenderer';
 import { insertSubtree } from '../state/insert';
 import { SECTION_PRESETS } from '../library/sections';
 import { useEditor, useEditorStore } from '../state/store';
-import { measure } from './geometry';
+import { measure, measureNode, partAt, type Rect } from './geometry';
+import type { RsvpHandler } from '../../render/widgets';
 import { Overlay } from './Overlay';
+import { QuickBar } from './QuickBar';
 import { InlineTextEditor } from './TextEditor';
 import { blurFields, useDrag } from './useDrag';
 
@@ -25,6 +28,14 @@ export function Canvas() {
   const fitZoom = useEditor((s) => s.fitZoom);
   const context = useEditor((s) => s.context);
   const editingTextId = useEditor((s) => s.editingTextId);
+  const rsvpPreview = useEditor((s) => s.rsvpPreview);
+  // a confirmação aparece no estado escolhido em "Ver como" (sem enviar nada)
+  const rsvpHandler = useMemo<RsvpHandler>(() => ({
+    state: rsvpPreview === 'pending' ? { status: 'Pendente', maxPeople: 2 }
+      : rsvpPreview === 'confirmed' ? { status: 'Confirmado', maxPeople: 2, confirmedPeople: 1 }
+      : { status: 'Rejeitado', maxPeople: 2 },
+    submit: async () => {},
+  }), [rsvpPreview]);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const artboardRef = useRef<HTMLDivElement>(null);
@@ -148,6 +159,55 @@ export function Canvas() {
     }
   };
 
+  // ─── seleção por retângulo (arrastar a partir do fundo de uma secção/contentor ou de fora) ───
+  const [marquee, setMarquee] = useState<Rect | null>(null);
+  /**
+   * Começa um possível retângulo de seleção. Seleciona os filhos de `scopeId` (as secções, sem
+   * scope) que o retângulo toca; com Ctrl, os elementos mais fundos. Sem arrastar, `onClick`.
+   */
+  const startMarquee = (e: React.PointerEvent, scopeId: string | null, onClick: () => void) => {
+    const board = artboardRef.current;
+    const stage = board?.parentElement;
+    if (!board || !stage || e.pointerType === 'touch') { onClick(); return; }
+    const st0 = store.getState();
+    const deep = e.ctrlKey || e.metaKey;
+    const base = e.shiftKey ? st0.selection : [];
+    // candidatos medidos uma vez (px do convite, relativos à prancheta)
+    const ids: string[] = [];
+    const collect = (id: string) => {
+      const n = st0.doc.nodes[id];
+      if (!n || n.locked) return;
+      if (deep && isContainer(n) && n.children.length) n.children.forEach(collect);
+      else ids.push(id);
+    };
+    (scopeId ? (st0.doc.nodes[scopeId] as NodeOf<'section'>).children : st0.doc.root).forEach(collect);
+    const rects = ids.map((id) => ({ id, r: measureNode(board, id, st0.zoom) })).filter((c): c is { id: string; r: Rect } => !!c.r && c.r.w > 0 && c.r.h > 0);
+    const toBoard = (cx: number, cy: number) => { const a = board.getBoundingClientRect(); return { x: (cx - a.left) / st0.zoom, y: (cy - a.top) / st0.zoom }; };
+    const p0 = toBoard(e.clientX, e.clientY);
+    const sx = e.clientX, sy = e.clientY;
+    let active = false;
+    const move = (ev: PointerEvent) => {
+      if (!active && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+      ev.preventDefault();
+      active = true;
+      const p1 = toBoard(ev.clientX, ev.clientY);
+      const r = { x: Math.min(p0.x, p1.x), y: Math.min(p0.y, p1.y), w: Math.abs(p1.x - p0.x), h: Math.abs(p1.y - p0.y) };
+      setMarquee(r);
+      const hit = rects.filter(({ r: c }) => c.x < r.x + r.w && c.x + c.w > r.x && c.y < r.y + r.h && c.y + c.h > r.y).map((c) => c.id);
+      store.getState().select([...new Set([...base, ...hit])]);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      setMarquee(null);
+      if (!active) onClick();
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
   // seleção ao clicar e arrasto imediato de elementos ainda não selecionados
   const onPointerDown = (e: React.PointerEvent) => {
     onTouchPointer(e, 'down');
@@ -155,14 +215,26 @@ export function Canvas() {
     if (e.button !== 0 || touches.current.size > 1) return;
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-node-id]');
     const st = store.getState();
-    if (!target) { st.select([]); return; }
+    if (!target) { startMarquee(e, null, () => st.select([])); return; }
     if (st.editingTextId && target.dataset.nodeId === st.editingTextId) return;
     const id = target.dataset.nodeId!;
     const node = st.doc.nodes[id];
     if (!node) return;
-    if (e.shiftKey || e.metaKey || e.ctrlKey) { st.select([id], true); return; }
+    const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+    // no fundo de uma secção ou contentor: arrastar seleciona o que está dentro
+    if (isContainer(node) && !node.locked) {
+      if (!additive) st.select([id]);
+      startMarquee(e, id, () => { if (additive) store.getState().select([id], true); });
+      return;
+    }
+    if (additive) { st.select([id], true); return; }
     st.select([id]);
-    if (node.locked || node.type === 'section' || node.type === 'container') return;
+    // botão, título... de uma confirmação ou felicitações: o separador Estilo abre essa parte
+    if (node.type === 'rsvp' || node.type === 'guestbook') {
+      const part = partAt(e.clientX, e.clientY, id);
+      st.setActivePart(part ? { id, part } : null);
+    }
+    if (node.locked) return;
     if (node.position === 'free') drag.startFreeMove(e, id);
     else drag.startFlowMove(e, id);
   };
@@ -172,6 +244,20 @@ export function Canvas() {
     if (drag.isDragging() || e.pointerType === 'touch') return;
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-node-id]')?.dataset.nodeId ?? null;
     if (id !== store.getState().hoverId) store.getState().setHover(id);
+  };
+
+  // botão direito: seleciona o que está debaixo do ponteiro (se não estiver já) e abre o menu
+  const onContextMenu = (e: React.MouseEvent) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('.ed-text-editing')) return; // a escrever: o menu do browser (correção ortográfica)
+    e.preventDefault();
+    const st = store.getState();
+    if (!t.closest('.ed-sel-box')) {
+      const id = t.closest<HTMLElement>('.ed-artboard [data-node-id]')?.dataset.nodeId;
+      if (!id) st.select([]);
+      else if (!st.selection.includes(id)) st.select([id]);
+    }
+    st.openContextMenu({ x: e.clientX, y: e.clientY });
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -235,7 +321,13 @@ export function Canvas() {
       ref={viewportRef}
       onPointerUp={(e) => onTouchPointer(e, 'up')}
       onPointerCancel={(e) => onTouchPointer(e, 'up')}
-      onPointerDown={(e) => { if (e.target === viewportRef.current || (e.target as HTMLElement).classList.contains('ed-stage')) store.getState().select([]); }}
+      onContextMenu={onContextMenu}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        if (e.target === viewportRef.current || (e.target as HTMLElement).classList.contains('ed-stage')) {
+          startMarquee(e, null, () => store.getState().select([]));
+        }
+      }}
     >
       <div className="ed-stage" style={{ width: boardW * zoom + PAD * 2, height: boardH * zoom + PAD * 2 }}>
         <div className="ed-artboard-label" style={{ top: PAD - 24, left: PAD }}>{DEVICE_LABEL[bp]} · {boardW}px</div>
@@ -249,8 +341,12 @@ export function Canvas() {
           onDoubleClick={onDoubleClick}
           onClickCapture={(e) => { if (!(e.target as HTMLElement).closest('.ed-text-editing')) e.preventDefault(); }}
         >
-          <InviteRenderer doc={doc} mode="edit" ctx={context} editingTextId={editingTextId} textEditor={textEditor} />
+          <InviteRenderer doc={doc} mode="edit" ctx={context} rsvp={rsvpHandler} editingTextId={editingTextId} textEditor={textEditor} />
         </div>
+        {!drag.feedback.ghost && !drag.feedback.label && drag.feedback.guides.length === 0 && !drag.feedback.drop && <QuickBar version={version} />}
+        {marquee && (
+          <div className="ed-marquee" style={{ left: PAD + marquee.x * zoom, top: PAD + marquee.y * zoom, width: marquee.w * zoom, height: marquee.h * zoom }} />
+        )}
         <Overlay
           artboard={artboard}
           offset={PAD}

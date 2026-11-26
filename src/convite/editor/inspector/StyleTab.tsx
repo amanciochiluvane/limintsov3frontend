@@ -1,6 +1,12 @@
 // Separador "Estilo". Aplica-se a todos os elementos selecionados, no aparelho atual.
 import { LuAlignCenter, LuAlignJustify, LuAlignLeft, LuAlignRight, LuArrowDown, LuArrowRight } from 'react-icons/lu';
-import type { Node } from '../../documento/schema';
+import { useState } from 'react';
+import { LuBookmarkPlus, LuRefreshCw, LuUnlink, LuUndo2 } from 'react-icons/lu';
+import type { Node, SavedStyle } from '../../documento/schema';
+import { applySavedStyle, differsFromSavedStyle, saveStyleFrom, setNodeField, updateSavedStyle } from '../state/ops';
+import { useEditor, useEditorStore } from '../state/store';
+import { layerTitle } from '../state/names';
+import { WidgetPartsStyle } from './WidgetParts';
 import { usePickImage } from '../shell/ImagePicker';
 import {
   ColorField, FillField, FontField, Group, LengthField, NumberField, Row, Segmented, Select, SpacingField, Toggle, useStyleField,
@@ -11,8 +17,14 @@ const BG = new Set<Node['type']>(['section', 'container', 'button', 'shape', 'te
 const LAYOUT = new Set<Node['type']>(['section', 'container']);
 
 export function StyleTab({ ids, type }: { ids: string[]; type: Node['type'] }) {
+  const widget = useEditor((s) => {
+    const n = ids.length === 1 ? s.doc.nodes[ids[0]] : undefined;
+    return n && (n.type === 'rsvp' || n.type === 'guestbook') ? n : null;
+  });
   return (
     <>
+      {widget && <WidgetPartsStyle node={widget} />}
+      {type !== 'section' && <SavedStyleGroup ids={ids} />}
       {LAYOUT.has(type) && <LayoutGroup ids={ids} />}
       <SizeGroup ids={ids} type={type} />
       <SpacingGroup ids={ids} type={type} />
@@ -23,6 +35,98 @@ export function StyleTab({ ids, type }: { ids: string[]; type: Node['type'] }) {
       <EffectsGroup ids={ids} />
     </>
   );
+}
+
+/**
+ * Estilo guardado: aplicar um estilo do convite, guardar a aparência deste elemento como
+ * estilo novo, ou levar as alterações deste elemento a todos os que usam o mesmo estilo.
+ */
+function SavedStyleGroup({ ids }: { ids: string[] }) {
+  const store = useEditorStore();
+  const styles = useEditor((s) => s.doc.styles) ?? NO_STYLES;
+  const nodes = useEditor((s) => s.doc.nodes);
+  const [naming, setNaming] = useState<string | null>(null);
+  const selected = ids.map((id) => nodes[id]).filter((n): n is Node => !!n);
+  const refs = new Set(selected.map((n) => n.styleRef ?? ''));
+  const current = refs.size === 1 ? styles.find((x) => x.id === [...refs][0]) : undefined;
+  const mixed = refs.size > 1;
+  const first = selected[0];
+  const modified = !!current && selected.some((n) => differsFromSavedStyle(n, current));
+  const uses = current ? Object.values(nodes).filter((n) => n.styleRef === current.id).length : 0;
+  const st = () => store.getState();
+  // os do mesmo tipo primeiro
+  const ordered = [...styles].sort((a, b) => Number(b.type === first?.type) - Number(a.type === first?.type));
+
+  const save = () => {
+    const name = (naming ?? '').trim();
+    if (!name || !first) return;
+    saveStyleFrom(st().ydoc, st().doc, first.id, name);
+    if (ids.length > 1) {
+      const id = st().doc.nodes[first.id]?.styleRef;
+      if (id) applySavedStyle(st().ydoc, st().doc, ids, id);
+    }
+    setNaming(null);
+  };
+
+  return (
+    <Group title="Estilo guardado"
+      right={modified ? <span className="ed-tag-mod" title="Este elemento foi mudado depois de aplicar o estilo">alterado</span> : undefined}>
+      <div className="ed-saved-style">
+        {naming === null ? (
+          <div className="row">
+            <select className="ed-select" aria-label="Estilo guardado" value={mixed ? '*' : current?.id ?? ''}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === '') setNodeField(st().ydoc, ids, 'styleRef', undefined);
+                else if (v !== '*') applySavedStyle(st().ydoc, st().doc, ids, v);
+              }}>
+              <option value="">Nenhum</option>
+              {mixed && <option value="*" disabled>Vários</option>}
+              {ordered.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+            <button className="ed-icon-btn sm" title="Guardar a aparência como estilo novo" aria-label="Guardar como estilo"
+              onClick={() => setNaming(first ? defaultStyleName(st(), first.id) : '')}><LuBookmarkPlus size={15} /></button>
+          </div>
+        ) : (
+          <div className="row">
+            <input className="ed-input" autoFocus value={naming} maxLength={40} placeholder="Nome do estilo (ex.: Título)"
+              onChange={(e) => setNaming(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setNaming(null); }} />
+            <button className="ed-btn primary sm" disabled={!naming.trim()} onClick={save}>Guardar</button>
+            <button className="ed-btn sm" onClick={() => setNaming(null)}>Cancelar</button>
+          </div>
+        )}
+        {current && modified && naming === null && (
+          <div className="row">
+            <button className="ed-btn sm" title={`Passa estas alterações para os ${uses} elementos com "${current.name}"`}
+              onClick={() => first && updateSavedStyle(st().ydoc, st().doc, current.id, first.id)}><LuRefreshCw size={13} /> Atualizar estilo</button>
+            <button className="ed-btn sm" title="Volta a pôr este elemento igual ao estilo"
+              onClick={() => applySavedStyle(st().ydoc, st().doc, ids, current.id)}><LuUndo2 size={13} /> Repor</button>
+          </div>
+        )}
+        {current && naming === null && (
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="ed-hint" style={{ margin: 0 }}>{uses === 1 ? 'Só este elemento usa' : `${uses} elementos usam`} "{current.name}".</span>
+            <button className="ed-icon-btn sm" title="Desligar do estilo (fica com a aparência atual)" aria-label="Desligar do estilo"
+              onClick={() => setNodeField(st().ydoc, ids, 'styleRef', undefined)}><LuUnlink size={14} /></button>
+          </div>
+        )}
+        {!current && !mixed && styles.length === 0 && naming === null && (
+          <div className="ed-hint" style={{ margin: 0 }}>Guarde a aparência deste elemento (fonte, cores, bordas) para a aplicar a outros e mudar todos de uma vez.</div>
+        )}
+      </div>
+    </Group>
+  );
+}
+
+function defaultStyleName(st: ReturnType<ReturnType<typeof useEditorStore>['getState']>, id: string) {
+  const n = st.doc.nodes[id];
+  if (n?.type === 'text') {
+    const tag = (n.props as { tag?: string }).tag;
+    if (tag && tag.startsWith('h')) return 'Título';
+    return 'Texto';
+  }
+  return layerTitle(st.doc, id, st.context).slice(0, 40);
 }
 
 function LayoutGroup({ ids }: { ids: string[] }) {
@@ -198,3 +302,5 @@ function EffectsGroup({ ids }: { ids: string[] }) {
     </Group>
   );
 }
+
+const NO_STYLES: SavedStyle[] = [];

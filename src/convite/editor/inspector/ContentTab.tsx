@@ -1,6 +1,7 @@
 // Separador "Conteúdo": o que cada tipo de elemento mostra.
 import { useMemo } from 'react';
-import { LuPlus, LuTrash2 } from 'react-icons/lu';
+import { GuestbookContent, RsvpContent } from './WidgetParts';
+import { LuAlignCenter, LuAlignJustify, LuAlignLeft, LuAlignRight, LuPlus, LuTrash2 } from 'react-icons/lu';
 import type { Accordion, Node, NodeOf } from '../../documento/schema';
 import { createNode } from '../../documento/factory';
 import { VARIABLES } from '../../documento/variables';
@@ -10,7 +11,7 @@ import { useEditor, useEditorStore } from '../state/store';
 import { usePickImage } from '../shell/ImagePicker';
 import { ICONES, iconeKey } from '../library/icones';
 import { ActionField } from './ActionField';
-import { ColorField, FillField, Group, NumberField, Row, Segmented, Select, TextField, Toggle } from './controls';
+import { ColorField, FillField, FontField, Group, NumberField, Row, Segmented, Select, TextField, Toggle, useStyleField } from './controls';
 
 export function ContentTab({ node }: { node: Node }) {
   const store = useEditorStore();
@@ -39,15 +40,7 @@ export function ContentTab({ node }: { node: Node }) {
           <Row label="Zoom"><NumberField value={node.props.zoom} min={1} max={20} onChange={(zoom) => set({ zoom: zoom ?? 15 })} /></Row>
         </Group>
       );
-    case 'rsvp':
-      return (
-        <Group title="Confirmação de presença">
-          <Row label="Título"><TextField value={node.props.title} onChange={(title) => set({ title })} /></Row>
-          <Row label="Estilo"><Segmented value={node.props.variant} onChange={(variant) => set({ variant })} options={[{ value: 'card', label: 'Cartão' }, { value: 'inline', label: 'Simples' }]} /></Row>
-          <Row label="Cor"><ColorField value={node.props.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
-          <div className="ed-hint">O convidado confirma pelo link pessoal que recebe. As respostas aparecem na lista de convidados.</div>
-        </Group>
-      );
+    case 'rsvp': return <RsvpContent node={node} set={set} />;
     case 'video':
       return (
         <Group title="Vídeo">
@@ -112,16 +105,7 @@ export function ContentTab({ node }: { node: Node }) {
           <div className="ed-hint">Animações em formato .json do LottieFiles (lottiefiles.com).</div>
         </Group>
       );
-    case 'guestbook':
-      return (
-        <Group title="Felicitações">
-          <Row label="Título"><TextField value={node.props.title} onChange={(title) => set({ title })} /></Row>
-          <Row label="Botão"><TextField value={node.props.buttonLabel} onChange={(buttonLabel) => set({ buttonLabel })} /></Row>
-          <Row label="Mostrar mensagens"><Toggle value={node.props.showMessages} onChange={(showMessages) => set({ showMessages })} /></Row>
-          <Row label="Cor"><ColorField value={node.props.accentColor} onChange={(accentColor) => set({ accentColor })} /></Row>
-          <div className="ed-hint">As mensagens dos convidados ficam guardadas no evento e aparecem no painel.</div>
-        </Group>
-      );
+    case 'guestbook': return <GuestbookContent node={node} set={set} />;
     case 'program': return <ProgramContent node={node} set={set} />;
     case 'gifts': return <GiftsContent node={node} set={set} />;
     case 'statements': return <StatementsContent node={node} set={set} />;
@@ -234,6 +218,7 @@ function TextContent({ node, set }: { node: NodeOf<'text'>; set: Setter }) {
         <button className="ed-btn block" onClick={() => store.getState().setEditingText(node.id)}>Editar texto</button>
         <div className="ed-hint">Dica: {isTouch() ? 'toque duas vezes' : 'faça duplo clique'} no texto para o editar diretamente na tela.</div>
       </Group>
+      <TextLook ids={[node.id]} />
       <Group title="Dados dinâmicos" defaultOpen={false}>
         <div className="ed-hint" style={{ marginTop: 0 }}>Mudam para cada convidado. Ao editar o texto, use o botão {'{ }'} da barra.</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -243,6 +228,28 @@ function TextContent({ node, set }: { node: NodeOf<'text'>; set: Setter }) {
         </div>
       </Group>
     </>
+  );
+}
+
+/** O essencial do aspeto do texto; o resto está no separador Estilo. */
+function TextLook({ ids }: { ids: string[] }) {
+  const fontFamily = useStyleField(ids, 'fontFamily');
+  const fontSize = useStyleField(ids, 'fontSize');
+  const color = useStyleField(ids, 'color');
+  const textAlign = useStyleField(ids, 'textAlign');
+  return (
+    <Group title="Aparência">
+      <Row label="Fonte"><FontField value={fontFamily.value} onChange={fontFamily.set} /></Row>
+      <Row label="Tamanho"><NumberField value={fontSize.value} onChange={fontSize.set} min={6} max={400} unit="px" /></Row>
+      <Row label="Cor"><ColorField value={color.value} onChange={color.set} /></Row>
+      <Row label="Alinhamento">
+        <Segmented value={textAlign.value} onChange={textAlign.set} options={[
+          { value: 'left', label: <LuAlignLeft size={14} />, title: 'Esquerda' }, { value: 'center', label: <LuAlignCenter size={14} />, title: 'Centro' },
+          { value: 'right', label: <LuAlignRight size={14} />, title: 'Direita' }, { value: 'justify', label: <LuAlignJustify size={14} />, title: 'Justificado' },
+        ]} />
+      </Row>
+      <div className="ed-hint">Peso, entrelinha e espaçamento estão no separador Estilo.</div>
+    </Group>
   );
 }
 

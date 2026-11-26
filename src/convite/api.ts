@@ -94,6 +94,16 @@ export interface SeccoesPagina {
   items: SeccaoTemplate[];
 }
 
+/** Secção guardada pela pessoa para usar noutros convites. */
+export interface SeccaoGuardada {
+  id: number;
+  nome: string;
+  root_id: string;
+  nodes: Record<string, Node>;
+  custom_fonts: NonNullable<InviteDoc['customFonts']>;
+  created_at: string;
+}
+
 export const TEMPLATE_CATEGORIES = ['Casamento', 'Noivado', 'Chá', 'Aniversário', 'Batizado', 'Graduação', 'Corporativo', 'Outro'];
 
 export interface Versao { id: number; numero: number; nome: string | null; tipo: 'automatica' | 'nomeada' | 'publicacao'; created_at: string; publicada?: boolean }
@@ -145,6 +155,11 @@ export const conviteApi = {
 
   seccoes: (params: { tipo?: string; offset?: number; limit?: number } = {}) =>
     api.get<SeccoesPagina>('/seccoes', { params }).then((r) => r.data),
+  seccoesGuardadas: () => api.get<SeccaoGuardada[]>('/seccoes-guardadas').then((r) => r.data),
+  guardarSeccao: (body: { nome: string; root_id: string; nodes: Record<string, Node>; custom_fonts: NonNullable<InviteDoc['customFonts']> }) =>
+    api.post<SeccaoGuardada>('/seccoes-guardadas', body).then((r) => r.data),
+  renomearSeccao: (id: number, nome: string) => api.patch<{ id: number; nome: string }>(`/seccoes-guardadas/${id}`, { nome }).then((r) => r.data),
+  apagarSeccao: (id: number) => api.delete<{ id: number }>(`/seccoes-guardadas/${id}`).then((r) => r.data),
   assets: (params: { tipo?: string; categoria?: string; q?: string } = {}) => api.get<AssetDTO[]>('/assets', { params }).then((r) => r.data),
 
   upload: async (file: File, onProgress?: (pct: number) => void) => {

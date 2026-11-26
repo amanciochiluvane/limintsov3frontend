@@ -2,75 +2,80 @@ import './App.css'
 import { lazy, Suspense } from 'react'
 import { Route, BrowserRouter, Routes } from 'react-router-dom'
 
-import Login from './paginas/Login/Login';
-import SignUp from './paginas/SignUp/SignUp';
 import AdminRoute from './components/AdminRoute';
-import './estilos-partilhados.css';
-import ResetPassword from './paginas/resetPassword/resetPassword';
 import UserRoute from './components/UserRoute';
+import Carregando from './components/Carregando';
 
-import Home from './paginas/Home/Home';
-import DashboardCasamentos from './paginas/DashboardCasamentos/DashboardCasamentos';
-import ManagerDashboard from './paginas/ManagerDashboard/ManagerDashboard';
-import AcceptManagerInvite from './paginas/AcceptManagerInvite/AcceptManagerInvite';
-import Impersonate from './paginas/Impersonate/Impersonate';
-import PrivacyPolicy from './paginas/Privacy-policy/Privacy-policy';
-import TermsOfService from './paginas/Terms-of-service/Terms-of-service';
-import NewDashboard from './paginas/NewDashboard/NewDashboard';
-import ConvidadosNew from './paginas/ConvidadosNew/ConvidadosNew';
+// Cada página é um ficheiro à parte, carregado quando é aberta. O CSS do site entra primeiro
+// (ver estilos-site.js); em desenvolvimento espera-se por ele, para a ordem ser a da versão final.
+const estilos = () => import('./estilos-site');
+const pagina = (carregar) => lazy(async () => {
+  const css = estilos();
+  if (import.meta.env.DEV) await css;
+  const [, modulo] = await Promise.all([css, carregar()]);
+  return modulo;
+});
+const daPagina = (carregar, nome) => pagina(() => carregar().then((m) => ({ default: m[nome] })));
 
-import EventFloorPlan from './paginas/Mesas/Eventfloorplan';
+const Home = pagina(() => import('./paginas/Home/Home'));
+const Login = pagina(() => import('./paginas/Login/Login'));
+const SignUp = pagina(() => import('./paginas/SignUp/SignUp'));
+const ResetPassword = pagina(() => import('./paginas/resetPassword/resetPassword'));
+const ManagerDashboard = pagina(() => import('./paginas/ManagerDashboard/ManagerDashboard'));
+const AcceptManagerInvite = pagina(() => import('./paginas/AcceptManagerInvite/AcceptManagerInvite'));
+const Impersonate = pagina(() => import('./paginas/Impersonate/Impersonate'));
+const PrivacyPolicy = pagina(() => import('./paginas/Privacy-policy/Privacy-policy'));
+const TermsOfService = pagina(() => import('./paginas/Terms-of-service/Terms-of-service'));
+const NewDashboard = pagina(() => import('./paginas/NewDashboard/NewDashboard'));
+const ConvidadosNew = pagina(() => import('./paginas/ConvidadosNew/ConvidadosNew'));
+const EventFloorPlan = pagina(() => import('./paginas/Mesas/Eventfloorplan'));
 
-import Crystalv14 from './paginas/Templates/Crystal/Crystal-V1/crystalv14';
-import CrystalV2 from './paginas/Templates/Crystal/Crystal-V2/CrystalV2';
-import CrystalV3 from "./paginas/Templates/Crystal/Crystal-V3/CrystalV3"
-import CrystalV4 from './paginas/Templates/Crystal/Crystal-V4/CrystalV4';
+const editorRotas = () => import('./paginas/ConviteEditor/ConviteEditorRoutes');
+const ConviteEditorRoute = daPagina(editorRotas, 'ConviteEditorRoute');
+const TemplateEditorRoute = daPagina(editorRotas, 'TemplateEditorRoute');
+const TemplateViewRoute = daPagina(editorRotas, 'TemplateViewRoute');
 
-
-// Editor de convites e convite público: carregados só quando são abertos
-const editorRoutes = () => import('./paginas/ConviteEditor/ConviteEditorRoutes');
-const ConviteEditorRoute = lazy(() => editorRoutes().then((m) => ({ default: m.ConviteEditorRoute })));
-const TemplateEditorRoute = lazy(() => editorRoutes().then((m) => ({ default: m.TemplateEditorRoute })));
-const TemplateViewRoute = lazy(() => editorRoutes().then((m) => ({ default: m.TemplateViewRoute })));
-// Painel admin: só é carregado pela equipa
 const adminRotas = () => import('./admin/AdminRotas');
-const AdminRotas = lazy(() => adminRotas().then((m) => ({ default: m.AdminRotas })));
-const AdminEntrar = lazy(() => adminRotas().then((m) => ({ default: m.AdminEntrar })));
+const AdminRotas = daPagina(adminRotas, 'AdminRotas');
+const AdminEntrar = daPagina(adminRotas, 'AdminEntrar');
+
+// o convite do convidado não leva o CSS nem o código do site
 const PublicInviteRoute = lazy(() => import('./paginas/ConviteEditor/PublicInviteRoute'));
 
 function App() {
 
   return (
-    <>
-      <BrowserRouter>
+    <BrowserRouter>
+      <Suspense fallback={<Carregando />}>
         <Routes>
+          <Route path="/c/:slug" element={<PublicInviteRoute />} />
+
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/convidados" element={<UserRoute><ConvidadosNew /></UserRoute>} />
-          <Route path='/criar-conta' element={<SignUp />} />
-          <Route path="/admin-login" element={<Suspense fallback={null}><AdminEntrar /></Suspense>} />
+          <Route path="/criar-conta" element={<SignUp />} />
           <Route path="/reset-password/:token" element={<ResetPassword />} />
-          <Route path='/manager-dashboard' element={<ManagerDashboard />} />
-          <Route path="/admin/*" element={<AdminRoute><Suspense fallback={null}><AdminRotas /></Suspense></AdminRoute>} />
-
+          <Route path="/manager-dashboard" element={<ManagerDashboard />} />
           <Route path="/manager/accept/:inviteToken" element={<AcceptManagerInvite />} />
           <Route path="/impersonate/:token" element={<Impersonate />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms-of-service" element={<TermsOfService />} />
+
+          {/* Painel do cliente */}
           <Route path="/dashboard" element={<UserRoute><NewDashboard /></UserRoute>} />
-          <Route path='/mesas' element={<UserRoute><EventFloorPlan /></UserRoute>} />
+          <Route path="/convidados" element={<UserRoute><ConvidadosNew /></UserRoute>} />
+          <Route path="/mesas" element={<UserRoute><EventFloorPlan /></UserRoute>} />
+          <Route path="/convite/editor" element={<UserRoute><ConviteEditorRoute /></UserRoute>} />
+          <Route path="/modelos/:templateId/ver" element={<UserRoute><TemplateViewRoute /></UserRoute>} />
 
-          {/* Editor de convites */}
-          <Route path="/convite/editor" element={<UserRoute><Suspense fallback={null}><ConviteEditorRoute /></Suspense></UserRoute>} />
-          <Route path="/admin/convites/:eventoId" element={<AdminRoute><Suspense fallback={null}><ConviteEditorRoute /></Suspense></AdminRoute>} />
-          <Route path="/admin/templates/:templateId" element={<AdminRoute><Suspense fallback={null}><TemplateEditorRoute /></Suspense></AdminRoute>} />
-          <Route path="/admin/templates/:templateId/ver" element={<AdminRoute><Suspense fallback={null}><TemplateViewRoute admin /></Suspense></AdminRoute>} />
-          <Route path="/modelos/:templateId/ver" element={<UserRoute><Suspense fallback={null}><TemplateViewRoute /></Suspense></UserRoute>} />
-          <Route path="/c/:slug" element={<Suspense fallback={null}><PublicInviteRoute /></Suspense>} />
-
+          {/* Equipa */}
+          <Route path="/admin-login" element={<AdminEntrar />} />
+          <Route path="/admin/*" element={<AdminRoute><AdminRotas /></AdminRoute>} />
+          <Route path="/admin/convites/:eventoId" element={<AdminRoute><ConviteEditorRoute /></AdminRoute>} />
+          <Route path="/admin/templates/:templateId" element={<AdminRoute><TemplateEditorRoute /></AdminRoute>} />
+          <Route path="/admin/templates/:templateId/ver" element={<AdminRoute><TemplateViewRoute admin /></AdminRoute>} />
         </Routes>
-      </BrowserRouter>
-    </>
+      </Suspense>
+    </BrowserRouter>
   )
 }
 

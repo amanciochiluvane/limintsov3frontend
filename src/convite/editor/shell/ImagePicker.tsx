@@ -21,7 +21,7 @@ export function ImagePickerProvider({ children }: { children: ReactNode }) {
 }
 
 function ImagePickerModal({ onClose, onPick }: { onClose: () => void; onPick: (url: string) => void }) {
-  const galeria = useEditor((s) => s.context.evento?.galeria ?? []);
+  const galeria = useEditor((s) => s.context.evento?.galeria) ?? NO_PHOTOS;
   const [tab, setTab] = useState<'upload' | 'evento' | 'url'>(galeria.length ? 'evento' : 'upload');
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,3 +96,5 @@ function ImagePickerModal({ onClose, onPick }: { onClose: () => void; onPick: (u
     document.body
   );
 }
+
+const NO_PHOTOS: string[] = [];

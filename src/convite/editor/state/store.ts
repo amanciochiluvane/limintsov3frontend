@@ -6,13 +6,14 @@
 import { createContext, useContext } from 'react';
 import * as Y from 'yjs';
 import { createStore, useStore, type StoreApi } from 'zustand';
-import type { Breakpoint, InviteDoc, Node } from '../../documento/schema';
+import type { Breakpoint, InviteDoc, Node, ResponsiveStyle } from '../../documento/schema';
 import type { InviteContext } from '../../documento/variables';
 import { LOCAL } from './ops';
-import { customFontsOf, docRoot, readDoc, writeDoc, yToNode } from './ydoc';
+import { customFontsOf, docRoot, readDoc, savedStylesOf, writeDoc, yToNode } from './ydoc';
 
 export type LeftTab = 'add' | 'layers' | 'theme';
 export type AddTab = 'elements' | 'sections' | 'decorations' | 'uploads';
+export type InspectorTab = 'content' | 'style' | 'advanced';
 export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'offline' | 'error' | 'conflict';
 
 /** Outra pessoa a editar o mesmo documento (edição em tempo real). */
@@ -55,6 +56,19 @@ export interface EditorState {
   canUndo: boolean;
   canRedo: boolean;
   clipboard: { nodes: Record<string, Node>; roots: string[] } | null;
+  /** Estilo copiado (Ctrl+Alt+C) para colar noutros elementos. */
+  styleClipboard: { type: Node['type']; style: ResponsiveStyle } | null;
+  /** Menu do botão direito aberto, na posição do ecrã. */
+  contextMenu: { x: number; y: number } | null;
+  /** Camada com o nome a ser mudado no painel de camadas. */
+  renamingId: string | null;
+  inspectorTab: InspectorTab;
+  /** Secção a guardar para outros convites (o painel Secções › Guardadas pede o nome). */
+  savingSectionId: string | null;
+  /** Parte de um bloco (botão, título...) clicada na tela: o separador Estilo abre-a. */
+  activePart: { id: string; part: string } | null;
+  /** Como a confirmação aparece no editor (para editar os textos de cada resposta). */
+  rsvpPreview: 'pending' | 'confirmed' | 'declined';
   dragInsert: DragInsert | null;
   /** Secção mais visível na tela (destino por omissão de novos elementos). */
   visibleSectionId: string | null;
@@ -74,6 +88,13 @@ export interface EditorState {
   setSaveStatus: (s: SaveStatus) => void;
   setPeers: (peers: Peer[]) => void;
   setClipboard: (c: EditorState['clipboard']) => void;
+  setStyleClipboard: (c: EditorState['styleClipboard']) => void;
+  openContextMenu: (pos: { x: number; y: number } | null) => void;
+  setRenaming: (id: string | null) => void;
+  setInspectorTab: (tab: InspectorTab) => void;
+  setSavingSection: (id: string | null) => void;
+  setActivePart: (p: { id: string; part: string } | null) => void;
+  setRsvpPreview: (v: EditorState['rsvpPreview']) => void;
   setContext: (ctx: InviteContext) => void;
   setDragInsert: (d: DragInsert | null) => void;
   setVisibleSection: (id: string | null) => void;
@@ -116,6 +137,13 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
     canUndo: false,
     canRedo: false,
     clipboard: null,
+    styleClipboard: null,
+    contextMenu: null,
+    renamingId: null,
+    inspectorTab: 'content',
+    savingSectionId: null,
+    activePart: null,
+    rsvpPreview: 'pending',
     dragInsert: null,
     visibleSectionId: null,
     revealNode: () => {},
@@ -139,6 +167,13 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
     setSaveStatus: (saveStatus) => set({ saveStatus }),
     setPeers: (peers) => set({ peers }),
     setClipboard: (clipboard) => set({ clipboard }),
+    setStyleClipboard: (styleClipboard) => set({ styleClipboard }),
+    openContextMenu: (contextMenu) => set({ contextMenu }),
+    setRenaming: (renamingId) => set({ renamingId }),
+    setInspectorTab: (inspectorTab) => set({ inspectorTab }),
+    setActivePart: (activePart) => set({ activePart }),
+    setRsvpPreview: (rsvpPreview) => set({ rsvpPreview }),
+    setSavingSection: (savingSectionId) => set(savingSectionId ? { savingSectionId, addTab: 'sections', leftTab: 'add' } : { savingSectionId }),
     setContext: (ctx) => set({ context: ctx }),
     setDragInsert: (dragInsert) => set({ dragInsert }),
     setVisibleSection: (visibleSectionId) => set({ visibleSectionId }),
@@ -188,7 +223,7 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
       }
     }
 
-    const { customFonts: _previousFonts, ...prevRest } = prev;
+    const { customFonts: _previousFonts, styles: _previousStyles, ...prevRest } = prev;
     const doc: InviteDoc = {
       ...(metaChanged ? prevRest : prev),
       ...(metaChanged
@@ -197,6 +232,7 @@ export function createEditorStore(initial: InviteDoc, context: InviteContext, yd
             theme: r.meta.get('theme') as InviteDoc['theme'],
             page: r.meta.get('page') as InviteDoc['page'],
             ...customFontsOf(r.meta),
+            ...savedStylesOf(r.meta),
           }
         : {}),
       root: rootChanged ? r.root.toArray() : prev.root,

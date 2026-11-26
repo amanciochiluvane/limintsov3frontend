@@ -1,7 +1,7 @@
 // Operações de edição sobre o Y.Doc. Todas correm numa transação com a origem LOCAL,
 // que é a que o desfazer acompanha (cada pessoa desfaz só o que fez).
 import * as Y from 'yjs';
-import type { Breakpoint, Frame, InviteDoc, Node, NodeOf, Style, Theme } from '../../documento/schema';
+import type { Breakpoint, Frame, InviteDoc, Node, NodeOf, ResponsiveStyle, SavedStyle, Style, Theme } from '../../documento/schema';
 import { BREAKPOINT_CANVAS, isContainer } from '../../documento/schema';
 import { cloneSubtree, createNode, defaultFrame, newId } from '../../documento/factory';
 import { resolveFrame } from '../../documento/responsive';
@@ -139,7 +139,7 @@ export function setProps(ydoc: Y.Doc, ids: string[], patch: Record<string, unkno
   });
 }
 
-export function setNodeField(ydoc: Y.Doc, ids: string[], field: 'name' | 'locked' | 'animation' | 'className', value: unknown) {
+export function setNodeField(ydoc: Y.Doc, ids: string[], field: 'name' | 'locked' | 'animation' | 'className' | 'styleRef', value: unknown) {
   tx(ydoc, () => {
     for (const id of ids) {
       const m = getNode(ydoc, id);
@@ -237,6 +237,145 @@ export function groupIntoContainer(ydoc: Y.Doc, doc: InviteDoc, ids: string[]): 
     ordered.forEach((n, i) => moveNode(ydoc, n.id, container.id, i));
   });
   return container.id;
+}
+
+/** Desfaz um contentor: os filhos ficam no lugar dele, pela mesma ordem. Devolve os filhos. */
+export function ungroupContainer(ydoc: Y.Doc, doc: InviteDoc, id: string): string[] {
+  const n = doc.nodes[id];
+  if (!n || n.type !== 'container' || n.position !== 'flow' || !n.parent) return [];
+  const parent = n.parent;
+  const children = [...n.children];
+  const index = (doc.nodes[parent] as NodeOf<'section'>).children.indexOf(id);
+  tx(ydoc, () => {
+    children.forEach((c, i) => moveNode(ydoc, c, parent, index + i));
+    detach(ydoc, id);
+    docRoot(ydoc).nodes.delete(id);
+  });
+  return children;
+}
+
+/** Muda a ordem de um elemento no fluxo (ou de uma secção): um lugar, ou para o início/fim. */
+export function moveInOrder(ydoc: Y.Doc, doc: InviteDoc, id: string, where: 'up' | 'down' | 'first' | 'last') {
+  const n = doc.nodes[id];
+  if (!n || n.position === 'free') return;
+  const siblings = n.parent === null ? doc.root : (doc.nodes[n.parent] as NodeOf<'section'>).children;
+  const i = siblings.indexOf(id);
+  const target = where === 'first' ? 0 : where === 'last' ? siblings.length : where === 'up' ? i - 1 : i + 2;
+  if (i < 0 || target < 0 || target > siblings.length || target === i || target === i + 1) return;
+  moveNode(ydoc, id, n.parent, target);
+}
+
+/** Propriedades que "colar estilo" não leva: tamanho, ordem e visibilidade são de cada elemento. */
+const STYLE_NOT_PASTED = new Set<keyof Style>(['width', 'height', 'maxWidth', 'minHeight', 'hidden', 'order', 'zIndex', 'alignSelf', 'grow']);
+const STYLE_LAYOUT = new Set<keyof Style>(['direction', 'justify', 'align', 'gap', 'wrap', 'columns']);
+const STYLE_IMAGE = new Set<keyof Style>(['objectFit', 'objectPosition', 'aspectRatio']);
+
+/** A propriedade passa de um elemento para outro ao colar estilo / aplicar um estilo guardado. */
+function stylePasted(n: Node, k: keyof Style) {
+  return !STYLE_NOT_PASTED.has(k) && (!STYLE_LAYOUT.has(k) || isContainer(n)) && (!STYLE_IMAGE.has(k) || n.type === 'image');
+}
+
+/** Só a aparência do elemento (sem tamanho, ordem, visibilidade), em todos os aparelhos. */
+export function appearanceOf(n: Node): ResponsiveStyle {
+  const out: ResponsiveStyle = { desktop: {} };
+  for (const bp of ['desktop', 'tablet', 'mobile'] as const) {
+    const src = n.style[bp];
+    if (!src) continue;
+    const s: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(src)) if (v !== undefined && stylePasted(n, k as keyof Style)) s[k] = v;
+    if (bp === 'desktop' || Object.keys(s).length) out[bp] = s as Style;
+  }
+  return out;
+}
+
+/** Aplica o estilo de outro elemento (em todos os aparelhos), deixando o tamanho e a posição. */
+export function pasteStyle(ydoc: Y.Doc, doc: InviteDoc, ids: string[], style: Partial<Record<Breakpoint, Style>>) {
+  tx(ydoc, () => {
+    for (const id of ids) {
+      const n = doc.nodes[id];
+      const m = getNode(ydoc, id);
+      if (!n || !m || n.locked) continue;
+      const pasted = (k: keyof Style) => stylePasted(n, k);
+      for (const bp of ['desktop', 'tablet', 'mobile'] as const) {
+        const src = style[bp];
+        const sm = styleMap(m, bp, !!src);
+        if (!sm) continue;
+        for (const k of [...sm.keys()] as (keyof Style)[]) if (pasted(k)) sm.delete(k);
+        if (src) for (const [k, v] of Object.entries(src)) if (v !== undefined && pasted(k as keyof Style)) sm.set(k, JSON.parse(JSON.stringify(v)));
+      }
+    }
+  });
+}
+
+// ─── Estilos guardados ───────────────────────────────────────────────────────
+
+const stylesOf = (ydoc: Y.Doc) => (docRoot(ydoc).meta.get('styles') as SavedStyle[] | undefined) ?? [];
+const writeStyles = (ydoc: Y.Doc, styles: SavedStyle[]) => {
+  const meta = docRoot(ydoc).meta;
+  if (styles.length) meta.set('styles', JSON.parse(JSON.stringify(styles)));
+  else meta.delete('styles');
+};
+
+/** Guarda a aparência de um elemento como estilo com nome e liga o elemento a ele. Devolve o id. */
+export function saveStyleFrom(ydoc: Y.Doc, doc: InviteDoc, id: string, name: string): string | null {
+  const n = doc.nodes[id];
+  if (!n) return null;
+  const style: SavedStyle = { id: newId(), name: name.trim().slice(0, 40) || 'Estilo', type: n.type, style: appearanceOf(n) };
+  tx(ydoc, () => {
+    writeStyles(ydoc, [...stylesOf(ydoc), style]);
+    getNode(ydoc, id)?.set('styleRef', style.id);
+  });
+  return style.id;
+}
+
+/** Aplica um estilo guardado aos elementos e liga-os a ele. */
+export function applySavedStyle(ydoc: Y.Doc, doc: InviteDoc, ids: string[], styleId: string) {
+  const style = stylesOf(ydoc).find((s) => s.id === styleId);
+  if (!style) return;
+  tx(ydoc, () => {
+    const ok = ids.filter((id) => doc.nodes[id] && !doc.nodes[id].locked);
+    pasteStyle(ydoc, doc, ok, style.style);
+    for (const id of ok) getNode(ydoc, id)?.set('styleRef', styleId);
+  });
+}
+
+/** O estilo passa a ser o deste elemento e é copiado de novo para todos os que o usam. */
+export function updateSavedStyle(ydoc: Y.Doc, doc: InviteDoc, styleId: string, fromId: string) {
+  const n = doc.nodes[fromId];
+  const styles = stylesOf(ydoc);
+  const i = styles.findIndex((s) => s.id === styleId);
+  if (!n || i < 0) return;
+  const next = { ...styles[i], style: appearanceOf(n) };
+  tx(ydoc, () => {
+    writeStyles(ydoc, styles.map((s, j) => (j === i ? next : s)));
+    const users = Object.values(doc.nodes).filter((m) => m.styleRef === styleId && m.id !== fromId).map((m) => m.id);
+    pasteStyle(ydoc, doc, users, next.style);
+  });
+}
+
+export function renameSavedStyle(ydoc: Y.Doc, styleId: string, name: string) {
+  const clean = name.trim().slice(0, 40);
+  if (!clean) return;
+  tx(ydoc, () => writeStyles(ydoc, stylesOf(ydoc).map((s) => (s.id === styleId ? { ...s, name: clean } : s))));
+}
+
+/** Apaga o estilo; os elementos ficam com a aparência que tinham, só deixam de estar ligados. */
+export function deleteSavedStyle(ydoc: Y.Doc, doc: InviteDoc, styleId: string) {
+  tx(ydoc, () => {
+    writeStyles(ydoc, stylesOf(ydoc).filter((s) => s.id !== styleId));
+    for (const n of Object.values(doc.nodes)) if (n.styleRef === styleId) getNode(ydoc, n.id)?.delete('styleRef');
+  });
+}
+
+/** O elemento mudou depois de o estilo ter sido aplicado. */
+export function differsFromSavedStyle(n: Node, style: SavedStyle): boolean {
+  const mine = appearanceOf(n);
+  const theirs = appearanceOf({ ...n, style: style.style } as Node);
+  const norm = (r: ResponsiveStyle) => JSON.stringify(['desktop', 'tablet', 'mobile'].map((bp) => {
+    const s = (r as Record<string, Style | undefined>)[bp] ?? {};
+    return Object.keys(s).sort().map((k) => [k, (s as Record<string, unknown>)[k]]);
+  }));
+  return norm(mine) !== norm(theirs);
 }
 
 export function setTheme(ydoc: Y.Doc, theme: Theme) {

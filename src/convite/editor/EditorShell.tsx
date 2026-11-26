@@ -7,6 +7,7 @@ import { Inspector } from './inspector/Inspector';
 import { AddPanel } from './panels/AddPanel';
 import { LayersPanel } from './panels/LayersPanel';
 import { ThemePanel } from './panels/ThemePanel';
+import { ContextMenu } from './shell/ContextMenu';
 import { ImagePickerProvider } from './shell/ImagePicker';
 import { Preview } from './shell/Preview';
 import { Topbar, type TopbarProps } from './shell/Topbar';
@@ -111,6 +112,7 @@ function ShellInner({ topbar, store }: { topbar: TopbarProps; store: EditorStore
       </nav>
 
       {previewOpen && <Preview />}
+      <ContextMenu />
     </div>
   );
 }

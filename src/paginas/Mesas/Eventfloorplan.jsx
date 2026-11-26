@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import debounce from "lodash/debounce";
 import { toast } from "react-toastify";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
 import "./EventFloorPlan.css";
 import "./EventFloorPlanAditions.css";
 import { FaCrown, FaChair, FaGift, FaDoorOpen, FaUser, FaUsers, FaChartBar, FaExclamationTriangle } from "react-icons/fa";
@@ -1496,6 +1494,7 @@ const handlePanStart = (e) => {
     setIsExporting(true);
     showToast(language === "pt" ? "A exportar imagem..." : "Exporting image...");
     try {
+      const { default: html2canvas } = await import("html2canvas");
       const canvas = await html2canvas(viewportEl, { backgroundColor: "#f5f0e8", scale: 2, useCORS: true, logging: false });
       const link = document.createElement("a");
       link.download = "planta-evento.png";
@@ -1512,9 +1511,11 @@ const handlePanStart = (e) => {
     setIsExporting(true);
     showToast(language === "pt" ? "A gerar PDF..." : "Generating PDF...");
     try {
+      const { default: html2canvas } = await import("html2canvas");
       const canvas = await html2canvas(viewportEl, { backgroundColor: "#f5f0e8", scale: 2, useCORS: true, logging: false });
       const imgData = canvas.toDataURL("image/png");
       const imgW = canvas.width / 2, imgH = canvas.height / 2;
+      const { default: jsPDF } = await import("jspdf");
       const pdf = new jsPDF({ orientation: imgW > imgH ? "landscape" : "portrait", unit: "px", format: [imgW, imgH] });
       pdf.addImage(imgData, "PNG", 0, 0, imgW, imgH);
       pdf.save("planta-evento.pdf");

@@ -1,6 +1,5 @@
 import { toast } from "react-hot-toast";
 import { FaFileExcel } from "react-icons/fa";
-import * as XLSX from "xlsx";
 
 export default function ExportGuestsExcel({ 
   guests, 
@@ -48,7 +47,7 @@ export default function ExportGuestsExcel({
 
   const { backgroundColor, hoverBackgroundColor, text } = getButtonStyles();
 
-  const handleExportToExcel = () => {
+  const handleExportToExcel = async () => {
     if (!guests || guests.length === 0) {
       toast(isPT ? "Não há convidados para exportar." : "No guests to export.");
       return;
@@ -57,6 +56,7 @@ export default function ExportGuestsExcel({
     setLoading(true);
 
     try {
+      const XLSX = await import("xlsx");
       // Preparar dados para Excel - Cabeçalhos fixos em Português
       const excelData = guests.map(guest => ({
         "Nome": guest.nome || "",

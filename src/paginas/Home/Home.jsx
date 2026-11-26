@@ -46,10 +46,10 @@ const t = {
       title1: "Nossos convites englobam",
       title2: "todo tipo de eventos",
       items: [
-        { num: "#1", foto: "/aniversarios.png", title: "Aniversários e Graduções", desc: "Celebrações únicas que marcam conquistas e momentos inesquecíveis da vida." },
-        { num: "#2", foto: "/anel.png", title: "Casamentos, Noivados & Lobolos", desc: "Detalhes sofisticados para eternizar histórias de amor e união." },
-        { num: "#3", foto: "/baptismos.png", title: "Baptismos & Crismas", desc: "Convites delicados que reflectem fé, pureza e significado espiritual." },
-        { num: "#4", foto: "/corporativo.png", title: "Eventos Corporativos", desc: "Soluções elegantes que transmitem profissionalismo e identidade à sua marca.", badge: "Novo" },
+        { num: "#1", foto: "/aniversarios.webp", title: "Aniversários e Graduções", desc: "Celebrações únicas que marcam conquistas e momentos inesquecíveis da vida." },
+        { num: "#2", foto: "/anel.webp", title: "Casamentos, Noivados & Lobolos", desc: "Detalhes sofisticados para eternizar histórias de amor e união." },
+        { num: "#3", foto: "/baptismos.webp", title: "Baptismos & Crismas", desc: "Convites delicados que reflectem fé, pureza e significado espiritual." },
+        { num: "#4", foto: "/corporativo.webp", title: "Eventos Corporativos", desc: "Soluções elegantes que transmitem profissionalismo e identidade à sua marca.", badge: "Novo" },
       ],
     },
     pin: {
@@ -192,10 +192,10 @@ const t = {
     events: {
       title1: "Our invitations cover", title2: "every type of event",
       items: [
-        { num: "#1", foto: "/aniversarios.png", title: "Birthdays & Graduations", desc: "Unique celebrations marking life's achievements and unforgettable moments." },
-        { num: "#2", foto: "/anel.png", title: "Weddings, Engagements & Lobolos", desc: "Sophisticated details to eternise love stories and union." },
-        { num: "#3", foto: "/baptismos.png", title: "Baptisms & Confirmations", desc: "Delicate invitations reflecting faith, purity and spiritual meaning." },
-        { num: "#4", foto: "/corporativo.png", title: "Corporate Events", desc: "Elegant solutions that convey professionalism and brand identity.",badge: "New" },
+        { num: "#1", foto: "/aniversarios.webp", title: "Birthdays & Graduations", desc: "Unique celebrations marking life's achievements and unforgettable moments." },
+        { num: "#2", foto: "/anel.webp", title: "Weddings, Engagements & Lobolos", desc: "Sophisticated details to eternise love stories and union." },
+        { num: "#3", foto: "/baptismos.webp", title: "Baptisms & Confirmations", desc: "Delicate invitations reflecting faith, purity and spiritual meaning." },
+        { num: "#4", foto: "/corporativo.webp", title: "Corporate Events", desc: "Elegant solutions that convey professionalism and brand identity.",badge: "New" },
       ],
     },
     pin: { text: "The invitation pin is with ", cta: "Explore the pin" },
@@ -518,7 +518,7 @@ const handleSignupClick = () => {
           data-aos-delay="200"
           data-aos-duration="1000"
         >
-          <PhoneMock name="Kira & André" date="12.06.2026" emoji="💍" url="/phoneMockupLandingLeft.png" />
+          <PhoneMock name="Kira & André" date="12.06.2026" emoji="💍" url="/phoneMockupLandingLeft.webp" />
         </div>
 
         <div
@@ -527,7 +527,7 @@ const handleSignupClick = () => {
           data-aos-delay="400"
           data-aos-duration="1000"
         >
-          <PhoneMock name="Kira & André" date="12.06.2026" emoji="💍" url="/templateRight.png" />
+          <PhoneMock name="Kira & André" date="12.06.2026" emoji="💍" url="/templateRight.webp" />
         </div>
       </section>
 
@@ -662,7 +662,7 @@ const handleSignupClick = () => {
           data-aos-delay="150"
         >
           <div className="pinBrandLandingPage">LIMÏNTSO</div>
-          <img className="pinImage" src="/pin.png" alt="" />
+          <img className="pinImage" src="/pin.webp" alt="" />
         </div>
       </section>
 

@@ -211,6 +211,8 @@ const base = {
   id: z.string(),
   parent: z.string().nullable(),
   name: z.string().optional(), // nome nas camadas
+  /** Estilo guardado de onde veio a aparência (ver InviteDoc.styles). */
+  styleRef: z.string().optional(),
   locked: z.boolean().optional(),
   /** Classes para o CSS adicional da página (ex.: vindas do Elementor). */
   className: z.string().optional(),
@@ -347,10 +349,52 @@ export const MapNode = z.object({
   props: z.object({ source: z.enum(['evento', 'custom']), query: z.string().optional(), zoom: z.number().min(1).max(20).default(15) }),
 });
 
+/**
+ * Aparência de uma parte de um bloco (título, botão, campo, cartão...). Igual em todos os
+ * aparelhos: estes blocos já se adaptam sozinhos à largura.
+ */
+export const PartStyle = z.object({
+  fontFamily: z.string(),
+  fontSize: z.number().min(1).max(200),
+  fontWeight: z.number().min(100).max(900),
+  fontStyle: z.enum(['normal', 'italic']),
+  letterSpacing: z.number(),
+  textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']),
+  textAlign: z.enum(['left', 'center', 'right']),
+  color: Color,
+  background: Color,
+  borderColor: Color,
+  borderWidth: z.number().min(0).max(20),
+  radius: z.number().min(0).max(200),
+  paddingY: z.number().min(0).max(200),
+  paddingX: z.number().min(0).max(200),
+  /** Sem sombra (os cartões têm uma por omissão). */
+  noShadow: z.boolean(),
+}).partial();
+export type PartStyle = z.infer<typeof PartStyle>;
+
+const parts = <K extends string>(keys: readonly [K, ...K[]]) =>
+  z.object(Object.fromEntries(keys.map((k) => [k, PartStyle.optional()])) as Record<K, z.ZodOptional<typeof PartStyle>>).optional();
+
+const texts = <K extends string>(keys: readonly [K, ...K[]]) =>
+  z.object(Object.fromEntries(keys.map((k) => [k, z.string().optional()])) as Record<K, z.ZodOptional<z.ZodString>>).optional();
+
+export const RSVP_PARTS = ['card', 'title', 'subtitle', 'people', 'button', 'buttonSecondary', 'done'] as const;
+export const RSVP_TEXTS = ['subtitle', 'noGuest', 'people', 'confirm', 'decline', 'confirmed', 'confirmedMany', 'declined', 'changeToNo', 'changeToYes', 'error'] as const;
+export const GUESTBOOK_PARTS = ['open', 'title', 'label', 'field', 'button', 'toggle', 'message', 'messageText', 'messageAuthor'] as const;
+export const GUESTBOOK_TEXTS = ['messagePlaceholder', 'sending', 'sent', 'error'] as const;
+
 export const RsvpNode = z.object({
   ...base,
   type: z.literal('rsvp'),
-  props: z.object({ variant: z.enum(['card', 'inline']), title: z.string(), accentColor: Color.optional() }),
+  props: z.object({
+    variant: z.enum(['card', 'inline']),
+    title: z.string(),
+    accentColor: Color.optional(),
+    /** Textos fixos mudados (os que faltam ficam os de origem). */
+    texts: texts(RSVP_TEXTS),
+    parts: parts(RSVP_PARTS),
+  }),
 });
 
 export const VideoNode = z.object({
@@ -477,6 +521,8 @@ export const GuestbookNode = z.object({
     display: z.enum(['inline', 'popup']).optional(),
     label: z.string().optional(),
     labelIcon: z.string().optional(),
+    texts: texts(GUESTBOOK_TEXTS),
+    parts: parts(GUESTBOOK_PARTS),
   }),
 });
 
@@ -543,6 +589,20 @@ export const Opening = z.object({
 });
 export type Opening = z.infer<typeof Opening>;
 
+/**
+ * Estilo guardado ("Título", "Botão principal"...): a aparência é copiada para cada elemento
+ * que o usa (styleRef) e "Atualizar estilo" volta a copiá-la para todos. O convite publicado
+ * não precisa de o resolver: cada elemento já tem o estilo nele.
+ */
+export const SavedStyle = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Tipo de elemento de onde foi guardado (a lista mostra primeiro os do mesmo tipo). */
+  type: z.string(),
+  style: ResponsiveStyle,
+});
+export type SavedStyle = z.infer<typeof SavedStyle>;
+
 export const InviteDoc = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   meta: z.object({ title: z.string(), locale: z.enum(['pt', 'en']) }),
@@ -571,6 +631,8 @@ export const InviteDoc = z.object({
     weight: z.string().default('400'),
     style: z.enum(['normal', 'italic']).default('normal'),
   })).optional(),
+  /** Estilos guardados deste convite. */
+  styles: z.array(SavedStyle).optional(),
 });
 export type InviteDoc = z.infer<typeof InviteDoc>;
 

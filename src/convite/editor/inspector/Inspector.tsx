@@ -1,10 +1,13 @@
 // Painel da direita: propriedades da seleção (ou da página, sem seleção).
-import { useState } from 'react';
-import { LuCopy, LuLock, LuMail, LuMousePointer2, LuPlay, LuTrash2, LuX } from 'react-icons/lu';
+import {
+  LuAlignCenterHorizontal, LuAlignCenterVertical, LuAlignEndHorizontal, LuAlignEndVertical, LuAlignHorizontalDistributeCenter,
+  LuAlignStartHorizontal, LuAlignStartVertical, LuAlignVerticalDistributeCenter, LuCopy, LuLock, LuMail, LuMousePointer2, LuPlay, LuTrash2, LuX,
+} from 'react-icons/lu';
+import { alignAbility, alignSelection, distributeSelection, type AlignKind } from '../canvas/align';
 import { defaultEnvelope } from '../../documento/factory';
-import type { Node, Opening } from '../../documento/schema';
-import { htmlToText } from '../../documento/sanitize';
-import { labelOf } from '../canvas/useDrag';
+import type { Opening } from '../../documento/schema';
+import { LayerIcon } from '../panels/layerIcons';
+import { layerTitle } from '../state/names';
 import { deleteNodes, duplicateNodes, setPage } from '../state/ops';
 import { useEditor, useEditorStore } from '../state/store';
 import { usePickImage } from '../shell/ImagePicker';
@@ -15,17 +18,13 @@ import { StyleTab } from './StyleTab';
 
 type Tab = 'content' | 'style' | 'advanced';
 
-export function nodeTitle(n: Node): string {
-  if (n.name) return n.name;
-  if (n.type === 'text') return htmlToText(n.props.html).slice(0, 40) || 'Texto';
-  return labelOf(n);
-}
-
 export function Inspector({ onClose }: { onClose?: () => void }) {
   const store = useEditorStore();
   const selection = useEditor((s) => s.selection);
   const nodes = useEditor((s) => s.doc.nodes);
-  const [tab, setTab] = useState<Tab>('content');
+  const tab = useEditor((s) => s.inspectorTab);
+  const setTab = useEditor((s) => s.setInspectorTab);
+  const title = useEditor((s) => (s.selection.length === 1 ? layerTitle(s.doc, s.selection[0], s.context) : ''));
   const selected = selection.map((id) => nodes[id]).filter(Boolean);
 
   if (selected.length === 0) return <PageSettings onClose={onClose} />;
@@ -39,13 +38,14 @@ export function Inspector({ onClose }: { onClose?: () => void }) {
   return (
     <>
       <div className="ed-sel-head">
-        <div className="badge"><LuMousePointer2 size={15} /></div>
-        <div className="name">{single ? nodeTitle(first) : `${selected.length} elementos`}</div>
+        <div className="badge">{single ? <LayerIcon type={first.type} size={15} /> : <LuMousePointer2 size={15} />}</div>
+        <div className="name" title={single ? title : undefined}>{single ? title : `${selected.length} elementos`}</div>
         {first.locked && <LuLock size={14} color="var(--ed-text-3)" />}
         <button className="ed-icon-btn sm" title="Duplicar (Ctrl+D)" onClick={() => st().select(duplicateNodes(st().ydoc, st().doc, selection))}><LuCopy size={15} /></button>
-        <button className="ed-icon-btn sm" title="Apagar (Delete)" onClick={() => deleteNodes(st().ydoc, st().doc, selection)}><LuTrash2 size={15} /></button>
+        <button className="ed-icon-btn sm" title="Apagar (Delete)" onClick={() => deleteNodes(st().ydoc, st().doc, selection.filter((id) => !nodes[id]?.locked))}><LuTrash2 size={15} /></button>
         {onClose && <button className="ed-icon-btn sm" onClick={onClose} aria-label="Fechar"><LuX size={16} /></button>}
       </div>
+      <AlignBar />
       <div className="ed-tabs">
         {single && <button className={effectiveTab === 'content' ? 'on' : ''} onClick={() => setTab('content')}>Conteúdo</button>}
         <button className={effectiveTab === 'style' ? 'on' : ''} onClick={() => setTab('style')}>Estilo</button>
@@ -57,6 +57,33 @@ export function Inspector({ onClose }: { onClose?: () => void }) {
         {effectiveTab === 'advanced' && single && <AdvancedTab node={first} />}
       </div>
     </>
+  );
+}
+
+const ALIGN: { kind: AlignKind; icon: React.ReactNode; title: string }[] = [
+  { kind: 'left', icon: <LuAlignStartVertical size={15} />, title: 'Alinhar à esquerda (Alt+A)' },
+  { kind: 'hcenter', icon: <LuAlignCenterVertical size={15} />, title: 'Centrar na horizontal (Alt+H)' },
+  { kind: 'right', icon: <LuAlignEndVertical size={15} />, title: 'Alinhar à direita (Alt+D)' },
+  { kind: 'top', icon: <LuAlignStartHorizontal size={15} />, title: 'Alinhar em cima (Alt+W)' },
+  { kind: 'vcenter', icon: <LuAlignCenterHorizontal size={15} />, title: 'Centrar na vertical (Alt+V)' },
+  { kind: 'bottom', icon: <LuAlignEndHorizontal size={15} />, title: 'Alinhar em baixo (Alt+S)' },
+];
+
+/** Alinhar e distribuir: elementos livres entre si (ou à secção) e elementos no contentor. */
+function AlignBar() {
+  const store = useEditorStore();
+  const can = useEditor((s) => { const a = alignAbility(s); return `${a.align ? 1 : 0}${a.distribute ? 1 : 0}`; });
+  if (can[0] !== '1') return null;
+  const st = () => store.getState();
+  return (
+    <div className="ed-align-bar" role="toolbar" aria-label="Alinhar">
+      {ALIGN.map((a) => (
+        <button key={a.kind} className="ed-icon-btn sm" title={a.title} aria-label={a.title} onClick={() => alignSelection(st(), a.kind)}>{a.icon}</button>
+      ))}
+      <span className="ed-align-sep" />
+      <button className="ed-icon-btn sm" disabled={can[1] !== '1'} title="Distribuir na horizontal (Alt+Shift+H) · 3 ou mais elementos livres" aria-label="Distribuir na horizontal" onClick={() => distributeSelection(st(), 'h')}><LuAlignHorizontalDistributeCenter size={15} /></button>
+      <button className="ed-icon-btn sm" disabled={can[1] !== '1'} title="Distribuir na vertical (Alt+Shift+V) · 3 ou mais elementos livres" aria-label="Distribuir na vertical" onClick={() => distributeSelection(st(), 'v')}><LuAlignVerticalDistributeCenter size={15} /></button>
+    </div>
   );
 }
 

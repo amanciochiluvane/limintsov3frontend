@@ -1,7 +1,6 @@
 // Bloqueio no computador: o convite foi pensado para telemóvel; no computador mostra um
 // código QR com o endereço do próprio convite (com o token do convidado) para abrir no telemóvel.
 import { useEffect, useState } from 'react';
-import QRCodeStyling from 'qr-code-styling';
 
 const DESKTOP_QUERY = '(min-width: 1025px) and (hover: hover) and (pointer: fine)';
 
@@ -21,7 +20,8 @@ export function DesktopLock({ url }: { url: string }) {
   const [qr, setQr] = useState<string | null>(null);
 
   useEffect(() => {
-    const code = new QRCodeStyling({
+    let cancelled = false;
+    import('qr-code-styling').then(({ default: QRCodeStyling }) => new QRCodeStyling({
       width: 220,
       height: 220,
       type: 'svg',
@@ -32,14 +32,12 @@ export function DesktopLock({ url }: { url: string }) {
       cornersSquareOptions: { type: 'extra-rounded', color: '#A07830' },
       cornersDotOptions: { color: '#A07830' },
       backgroundOptions: { color: '#ffffff' },
-    });
-    let cancelled = false;
-    code.getRawData('svg').then((blob) => {
+    }).getRawData('svg')).then((blob) => {
       if (!blob || cancelled) return;
       const reader = new FileReader();
       reader.onload = () => !cancelled && setQr(String(reader.result));
       reader.readAsDataURL(blob as Blob);
-    });
+    }).catch(() => { /* sem QR: o texto explica o que fazer */ });
     return () => { cancelled = true; };
   }, [url]);
 

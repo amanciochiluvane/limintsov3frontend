@@ -1,7 +1,11 @@
 // Ícones do Elementor (Font Awesome 5) → SVG, a partir do react-icons/fa (mesmo conjunto).
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import * as Fa from 'react-icons/fa';
+// o importador precisa da coleção toda: usa a cópia CommonJS, senão (sendo o mesmo módulo) todas as
+// páginas que usam um ícone levavam os 1600
+import * as FaModulo from '../../../../node_modules/react-icons/fa/index.js';
+
+const Fa = ((FaModulo as { default?: unknown }).default ?? FaModulo) as Record<string, unknown>;
 
 export interface ElementorIcon { value?: unknown; library?: string }
 
@@ -36,7 +40,7 @@ export function iconSvg(icon: ElementorIcon | undefined): string | null {
   if (!name) return null;
   if (cache.has(name)) return cache.get(name)!;
   // ícones "regular" que o react-icons não tem: usa a versão sólida
-  const comp = (Fa as Record<string, unknown>)[name] ?? (Fa as Record<string, unknown>)[name.replace(/^FaReg/, 'Fa')];
+  const comp = Fa[name] ?? Fa[name.replace(/^FaReg/, 'Fa')];
   const svg = typeof comp === 'function'
     ? renderToStaticMarkup(createElement(comp as never, { size: '100%' })).replace(/ style="[^"]*"/, '')
     : null;

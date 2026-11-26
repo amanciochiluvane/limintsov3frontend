@@ -110,3 +110,12 @@ export function snapTargets(rects: Rect[]): { v: number[]; h: number[] } {
   }
   return { v, h };
 }
+
+/** Parte de um bloco (data-part) no ponto do ecrã, dentro do nó indicado. */
+export function partAt(clientX: number, clientY: number, nodeId: string): string | null {
+  for (const el of document.elementsFromPoint(clientX, clientY)) {
+    const part = (el as HTMLElement).closest<HTMLElement>('[data-part]');
+    if (part && part.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId === nodeId) return part.dataset.part ?? null;
+  }
+  return null;
+}

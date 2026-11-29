@@ -31,3 +31,7 @@ dist-ssr
 
 # build zips
 dist.zip
+
+# testes ponta a ponta
+e2e-relatorio
+e2e-resultados

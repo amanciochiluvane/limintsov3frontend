@@ -1,0 +1,6 @@
+
+
+.carregando-app { display: grid; place-items: center; min-height: 100vh; animation: carregando-aparece .2s .25s both; }
+.carregando-app span { width: 40px; height: 40px; border-radius: 50%; border: 4px solid rgba(233, 190, 93, .25); border-top-color: #e9be5d; animation: carregando-roda .9s linear infinite; }
+@keyframes carregando-roda { to { transform: rotate(360deg); } }
+@keyframes carregando-aparece { from { opacity: 0; } }

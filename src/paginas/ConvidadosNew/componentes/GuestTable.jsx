@@ -5,8 +5,6 @@ import { useLanguage } from "../../../contexts/LanguageContext";
 import toast, { Toaster } from "react-hot-toast";
 import {useProtagonistas} from "../../../hooks/useProtagonistas";
 import SendWhatsAppConfirm from "./SendWhatsAppConfirm";
-import { Document, Packer, Table, TableRow, TableCell, Paragraph, TextRun, WidthType, HeadingLevel, AlignmentType } from "docx";
-import { saveAs } from "file-saver";
 import * as convidadosService from "../../../services/convidadosService";
 import { FaFileWord } from "react-icons/fa"; // pode juntar aos outros imports de react-icons/fa
 
@@ -486,6 +484,7 @@ const handleDownloadLinksWord = async (guestsToExport) => {
       rows.push({ nome: guest.nome, link: link || t.linksErrorLabel });
     }
 
+    const [{ Document, Packer, Table, TableRow, TableCell, Paragraph, TextRun, WidthType, HeadingLevel, AlignmentType }, { saveAs }] = await Promise.all([import("docx"), import("file-saver")]);
     const tableRows = [
       new TableRow({
         tableHeader: true,

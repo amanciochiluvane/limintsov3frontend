@@ -1,7 +1,5 @@
 import { toast } from "react-hot-toast";
 import { FaFilePdf } from "react-icons/fa";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import logo from "/logo.png";
 
 const GOLD = [233, 190, 93];
@@ -93,7 +91,8 @@ export default function ExportGuestsPDFNew({
     }
   };
 
-  const buildPDF = (logoImg) => {
+  const buildPDF = async (logoImg) => {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -242,7 +241,7 @@ export default function ExportGuestsPDFNew({
         return null;
       });
 
-      const doc = buildPDF(logoImg);
+      const doc = await buildPDF(logoImg);
       doc.save(`lista_convidados_${new Date().toISOString().slice(0, 10)}.pdf`);
 
       toast.success(

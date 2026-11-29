@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaFilePdf } from "react-icons/fa";
-import { jsPDF } from "jspdf";
-import "jspdf-autotable";
 import { toast } from "react-toastify";
 import logo from "/logo.png";
 import "./GuestRestrictions.css";
@@ -60,7 +58,7 @@ const GuestRestrictions = ({ eventoId, guests, loading, setLoading, isDiamondPac
     }
   };
 
-  const handleExportRestrictedGuestsPDF = () => {
+  const handleExportRestrictedGuestsPDF = async () => {
     if (restrictedGuests.length === 0) {
       toast.info(t.toastEmpty);
       return;
@@ -69,6 +67,8 @@ const GuestRestrictions = ({ eventoId, guests, loading, setLoading, isDiamondPac
     setLoading(true);
 
     try {
+      const { jsPDF } = await import("jspdf");
+      await import("jspdf-autotable");
       const getBase64Image = (imgUrl) => {
         return new Promise((resolve, reject) => {
           const img = new Image();

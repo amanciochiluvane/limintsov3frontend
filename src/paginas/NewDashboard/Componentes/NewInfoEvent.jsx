@@ -52,7 +52,8 @@ const SECTIONS_EN = [
 function useCountdown(targetDateStr) {
   const calc = () => {
     const diff = new Date(targetDateStr) - new Date();
-    if (diff <= 0) return { days: 0, hours: 0, min: 0, sec: 0 };
+    // data ainda por carregar ou inválida (NaN) conta como zero, em vez de mostrar "NaN"
+    if (!(diff > 0)) return { days: 0, hours: 0, min: 0, sec: 0 };
     return {
       days:  Math.floor(diff / 86400000),
       hours: Math.floor((diff / 3600000) % 24),

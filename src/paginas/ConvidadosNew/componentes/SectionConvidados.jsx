@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { FiX } from "react-icons/fi";
 import { toast } from "react-hot-toast";
 import { FaFileExcel, FaFileCsv } from "react-icons/fa";
-import * as XLSX from 'xlsx';
 
 import { useUploadConvidados } from "../../../hooks/useConvidados";
 import { useLanguage } from "../../../contexts/LanguageContext";
@@ -103,8 +102,9 @@ export default function SectionConvidados({ isOpen, onClose, onSuccess, eventoId
     setFileType(ext);
   };
 
-  const processFile = (data) => {
+  const processFile = async (data) => {
     try {
+      const XLSX = await import('xlsx');
       const workbook = XLSX.read(data, {
         type: fileType === 'xlsx' ? 'array' : 'string',
       });
@@ -121,7 +121,7 @@ export default function SectionConvidados({ isOpen, onClose, onSuccess, eventoId
 
     const reader = new FileReader();
     reader.onload = async (e) => {
-      const jsonData = processFile(e.target.result);
+      const jsonData = await processFile(e.target.result);
       if (!jsonData || jsonData.length === 0) return;
 
 const formattedGuests = jsonData

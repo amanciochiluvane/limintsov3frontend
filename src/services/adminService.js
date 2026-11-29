@@ -6,7 +6,6 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-
 export const adminLogin = async ({ username, password }) => {
   const response = await api.post('/api/admin/login', { username, password });
   return response.data;
@@ -24,11 +23,6 @@ export const getTabelas = async () => {
 
 export const impersonateUser = async (email) => {
   const response = await api.post('/api/admin/impersonate', { email });
-  return response.data;
-};
-
-export const updateSiteUrl = async (id, site_url) => {
-  const response = await api.put(`/api/admin/eventos/${id}/site-url`, { site_url });
   return response.data;
 };
 
@@ -82,56 +76,8 @@ export const deleteUser = async (userId) => {
   return response.data;
 };
 
-export const createTemplate = async (data) => {
-  const response = await api.post('/api/admin/templates', data,{
-     headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  return response.data;
-};
-
 export const getTemplates = async () => {
   const response = await api.get('/api/admin/templates');
   return response.data;
 };
 
-export const getTemplateById = async (id) => {
-  const response = await api.get(`/api/admin/templates/${id}`);
-  return response.data;
-};
-
-export const updateTemplate = async (id, data) => {
-  const response = await api.put(`/api/admin/templates/${id}`, data,{
-     headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  return response.data;
-};
-
-export const deleteTemplate = async (id) => {
-  const response = await api.delete(`/api/admin/templates/${id}`);
-  return response.data;
-};
-
-export const createPaletaSugerida = async (data) => {
-  const response = await api.post('/api/admin/paletas', data);
-  return response.data;
-};
-
-export const getPaletasSugeridas = async () => {
-  const response = await api.get('/api/admin/paletas');
-  return response.data;
-};
-
-export const getPaletaByEvento = async (evento_id) => {
-  const response = await api.get(`/api/admin/paletas/evento/${evento_id}`);
-  return response.data;
-};
-
-export const updatePaletaSugerida = async (id, paleta_sugerida) => {
-  const response = await api.put(`/api/admin/paletas/${id}`, { paleta_sugerida });
-  return response.data;
-};
-
-export const deletePaletaSugerida = async (id) => {
-  const response = await api.delete(`/api/admin/paletas/${id}`);
-  return response.data;
-};

@@ -1,3 +1,5 @@
+// Lista das mesas do evento (id e nome), para filtros noutras páginas (ex.: envio manual).
+// O mapa de mesas tem a sua própria API (src/mesas/api.ts).
 import axios from "axios";
 
 const api = axios.create({
@@ -9,23 +11,4 @@ const api = axios.create({
 export const getMesas = async (eventoId) => {
   const response = await api.get(`/api/mesas/${eventoId}`);
   return response.data;
-};
-
-export const createMesa = async (eventoId, data) => {
-  const response = await api.post(`/api/mesas/${eventoId}`, data);
-  return response.data;
-};
-
-export const updateMesa = async (id, data) => {
-  const response = await api.put(`/api/mesas/${id}`, data);
-  return response.data;
-};
-
-export const updateMesaDrag = async (id, { x, y }) => {
-  const response = await api.put(`/api/mesas/drag/${id}`, { x, y });
-  return response.data;
-};
-
-export const deleteMesa = async (id) => {
-  await api.delete(`/api/mesas/${id}`);   
 };

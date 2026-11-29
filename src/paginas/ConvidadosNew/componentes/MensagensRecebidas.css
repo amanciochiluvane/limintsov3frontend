@@ -552,3 +552,41 @@
     max-width: 90%;
   }
 }
+/* ── Respostas livres (WhatsApp, janela de 24 h) ─────────────────────────── */
+.mc-msg-row--enviada { align-self: flex-end; align-items: flex-end; }
+.mc-bubble--enviada { background: #FBF3DF; border-color: #EBD9A8; border-radius: 14px 14px 3px 14px; white-space: pre-wrap; }
+.mc-bubble--falhou { background: #FCEBEA; border-color: #F0C2BE; }
+.mc-msg-row--enviada .mc-msg-time { padding-left: 0; padding-right: 4px; display: inline-flex; align-items: center; gap: 4px; }
+.mc-msg-autor { font-weight: 600; color: #8A6A1F; }
+.mc-estado { display: inline-flex; align-items: center; gap: 3px; color: var(--color-text-secondary); font-size: 0.72rem; }
+.mc-estado--lida { color: #3B8BD9; }
+.mc-estado--falhou { color: #C0392B; font-weight: 600; }
+
+.mc-janela-chip { display: inline-flex; align-items: center; gap: 4px; background: #E1F5EE; color: #085041; font-size: 0.68rem; font-weight: 600; border-radius: 10px; padding: 2px 7px; white-space: nowrap; }
+
+.mc-resposta { border-top: 0.5px solid var(--color-border-tertiary); background: var(--color-background-primary); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+.mc-janela { display: flex; align-items: center; gap: 7px; font-size: 0.78rem; color: #085041; }
+.mc-janela svg { flex-shrink: 0; }
+.mc-janela--fechada { color: var(--color-text-secondary); line-height: 1.45; }
+.mc-resposta-linha { display: flex; align-items: flex-end; gap: 8px; }
+.mc-resposta-texto { flex: 1; min-height: 42px; max-height: 140px; resize: vertical; border: 0.5px solid var(--color-border-tertiary); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 0.9rem; line-height: 1.45; background: var(--color-background-secondary); color: var(--color-text-primary); outline: none; }
+.mc-resposta-texto:focus { border-color: #E9BE5D; background: #fff; box-shadow: 0 0 0 3px rgba(233, 190, 93, 0.25); }
+.mc-resposta-enviar { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 16px; border: none; border-radius: 12px; background: #1A1915; color: #fff; font-weight: 600; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+.mc-resposta-enviar:disabled { opacity: 0.45; cursor: default; }
+.mc-resposta-enviar:not(:disabled):hover { background: #33312A; }
+
+/* lista e conversa uma de cada vez: ecrãs pequenos e o painel lateral do admin */
+.mc-compacto { height: 100%; min-height: 520px; position: relative; }
+.mc-compacto .mc-sidebar { width: 100%; border-right: none; }
+.mc-compacto .mc-sidebar--hidden { display: none; }
+.mc-compacto .mc-chat { position: absolute; inset: 0; display: none; width: 100%; }
+.mc-compacto .mc-chat--visible { display: flex; }
+.mc-compacto .mc-btn-back { display: flex; }
+.mc-compacto .mc-btn-delete span { display: none; }
+.mc-compacto .mc-btn-delete { padding: 7px 10px; }
+.mc-compacto .mc-msg-row { max-width: 90%; }
+
+@media (max-width: 700px) {
+  .mc-resposta-enviar span { display: none; }
+  .mc-resposta-enviar { padding: 0 14px; }
+}

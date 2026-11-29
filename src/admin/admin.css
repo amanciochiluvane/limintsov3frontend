@@ -292,3 +292,20 @@
 @media (prefers-reduced-motion: reduce) { .adm *, .adm-dialogo, .adm-gaveta, .adm-veu { animation: none !important; transition: none !important; } }
 /* há uma moldura global nos campos com foco: nestes, o foco já se vê no campo inteiro */
 .adm-comandos-campo input:focus, .adm-procura input:focus { box-shadow: none !important; border: 0 !important; }
+
+/* mensagens dos convidados: notificações, contador das mensagens livres e conversas no painel do evento */
+.adm-chip.novas { background: #E1F5EE; color: #085041; border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; margin-left: auto; }
+.adm-pessoa .adm-chip.novas { margin-left: 10px; }
+.adm-contador { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: #F7F4EC; margin-bottom: 12px; }
+.adm-contador-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.adm-contador-topo span { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; }
+.adm-contador-topo b { font-size: 20px; letter-spacing: -.02em; }
+.adm-contador-topo b small { font-size: 13px; color: var(--t2); font-weight: 600; }
+.adm-contador > i { display: block; height: 8px; border-radius: 99px; background: #E8E1D0; overflow: hidden; }
+.adm-contador > i span { display: block; height: 100%; border-radius: inherit; background: #2E8B6A; transition: width .4s; }
+.adm-contador.quase > i span { background: #D99A1E; }
+.adm-contador.cheio { background: #FCEBEA; }
+.adm-contador.cheio > i span { background: #C0392B; }
+.adm-contador > small { color: var(--t2); font-size: 12px; }
+.adm-mensagens { height: min(640px, calc(100vh - 230px)); }
+.adm-mensagens .mc-container { height: 100%; min-height: 0; }

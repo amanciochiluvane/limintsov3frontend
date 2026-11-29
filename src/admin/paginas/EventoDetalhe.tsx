@@ -1,16 +1,20 @@
 // Painel lateral com tudo sobre um evento.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { LuDownload, LuExternalLink, LuLogIn, LuMapPin, LuTrash2, LuX } from 'react-icons/lu';
 import { ConviteEditorAdminCard } from '../../convite/painel/ConviteEditorCard';
 import {
   dia, entrarComoCliente, fmtDia, iniciais, linkSeguro, mensagemErro, nomesDe, quando,
-  useApagarEvento, useFuncionalidade, useGestores, useMudarPacote, useMudarSite, usePacotesAdmin, type Evento,
+  fonteAdmin, useApagarEvento, useFuncionalidade, useGestores, useMarcarVistas, useMudarPacote, useMudarSite, usePacotesAdmin,
+  useResumoMensagens, type Evento,
 } from '../dados';
 import { Confirmar, Interruptor, type PedidoConfirmacao } from '../ui';
 
-type Aba = 'geral' | 'pessoas' | 'programa' | 'presentes' | 'fotos';
+type Aba = 'geral' | 'pessoas' | 'programa' | 'presentes' | 'fotos' | 'mensagens';
+const ABAS: Aba[] = ['geral', 'pessoas', 'programa', 'presentes', 'fotos', 'mensagens'];
+// a caixa de conversas é a do painel do cliente (carrega só quando se abre o separador)
+const MensagensRecebidas = lazy(() => import('../../paginas/ConvidadosNew/componentes/MensagensRecebidas'));
 /** Pacotes sem presentes. */
 const SEM_PRESENTES = ['Crystal', 'Noivado Essencial', 'Aniversário Essencial'];
 /** Só nestes eventos se muda o pacote. */
@@ -22,7 +26,17 @@ const Factos = ({ linhas }: { linhas: [string, ReactNode][] }) => (
 const Nada = ({ children }: { children: ReactNode }) => <p className="adm-fraco">{children}</p>;
 
 export function EventoDetalhe({ evento: e, onClose }: { evento: Evento; onClose: () => void }) {
-  const [aba, setAba] = useState<Aba>('geral');
+  // ?aba=mensagens abre logo as conversas (vindo das notificações)
+  const [params] = useSearchParams();
+  const pedida = params.get('aba') as Aba | null;
+  const [aba, setAba] = useState<Aba>(pedida && ABAS.includes(pedida) ? pedida : 'geral');
+  const porVer = useResumoMensagens().data?.porEvento.find((x) => x.evento_id === e.id)?.por_ver ?? 0;
+  const { mutate: marcarVistas } = useMarcarVistas();
+  const marcadas = useRef(0);
+  useEffect(() => {
+    // uma vez por cada lote de mensagens novas (o resumo demora um pouco a voltar a zero)
+    if (aba === 'mensagens' && porVer > 0 && marcadas.current !== porVer) { marcadas.current = porVer; marcarVistas(e.id); }
+  }, [aba, porVer, e.id, marcarVistas]);
   const [confirmar, setConfirmar] = useState<PedidoConfirmacao | null>(null);
   const navigate = useNavigate();
   const ref = useRef<HTMLElement>(null);
@@ -43,6 +57,7 @@ export function EventoDetalhe({ evento: e, onClose }: { evento: Evento; onClose:
     ['geral', 'Geral'], ['pessoas', 'Pessoas'], ['programa', 'Programa'],
     ...(SEM_PRESENTES.includes(e.pacote_nome) ? [] : [['presentes', 'Presentes'] as [Aba, string]]),
     ['fotos', 'Fotos'],
+    ['mensagens', porVer > 0 ? `Mensagens (${porVer})` : 'Mensagens'],
   ];
 
   const pedirApagar = () => setConfirmar({
@@ -76,6 +91,11 @@ export function EventoDetalhe({ evento: e, onClose }: { evento: Evento; onClose:
           {aba === 'programa' && <Programa e={e} />}
           {aba === 'presentes' && <Presentes e={e} />}
           {aba === 'fotos' && <Fotos e={e} />}
+          {aba === 'mensagens' && (
+            <Suspense fallback={<p className="adm-fraco">A carregar as conversas…</p>}>
+              <div className="adm-mensagens"><MensagensRecebidas eventoId={e.id} language="pt" fonte={fonteAdmin} compacto /></div>
+            </Suspense>
+          )}
         </div>
         <footer>
           <button className="adm-btn" onClick={pedirEntrar}><LuLogIn size={15} /> Entrar como cliente</button>

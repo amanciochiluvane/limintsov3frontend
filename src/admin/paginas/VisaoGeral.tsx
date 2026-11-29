@@ -1,8 +1,8 @@
 // Entrada do painel: o que precisa de atenção hoje.
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { LuArrowRight, LuCalendarClock, LuCalendarHeart, LuCheck, LuLink, LuPalette, LuSend, LuUserCheck } from 'react-icons/lu';
-import { diasAte, fmtDia, iniciais, nomesDe, quando, useAprovar, useCatalogo, useEventos, usePendentes } from '../dados';
+import { LuArrowRight, LuCalendarClock, LuCalendarHeart, LuCheck, LuLink, LuMessageCircle, LuPalette, LuSend, LuUserCheck } from 'react-icons/lu';
+import { diasAte, fmtDia, iniciais, nomesDe, quando, useAprovar, useCatalogo, useEventos, usePendentes, useResumoMensagens } from '../dados';
 import { Esqueleto, Falha, Vazio } from '../ui';
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 19 ? 'Boa tarde' : 'Boa noite'; };
@@ -12,6 +12,7 @@ export function VisaoGeral() {
   const pendentes = usePendentes();
   const catalogo = useCatalogo();
   const aprovar = useAprovar();
+  const mensagens = useResumoMensagens();
 
   const proximos = useMemo(() => (eventos.data ?? [])
     .map((e) => ({ e, n: diasAte(e.data_evento) }))
@@ -31,6 +32,10 @@ export function VisaoGeral() {
     { to: '/admin/aprovacoes', icone: LuUserCheck, rotulo: 'Por aprovar', valor: num(pendentes, pendentes.data?.length ?? 0), nota: pendentes.data?.length ? 'À espera da equipa' : 'Está tudo em dia' },
     { to: '/admin/catalogo-convites', icone: LuPalette, rotulo: 'Modelos no catálogo', valor: num(catalogo, (catalogo.data?.length ?? 0) - emRevisao), nota: emRevisao ? `${emRevisao} em revisão` : 'Nenhum em revisão' },
   ];
+
+  const lim = mensagens.data?.limite;
+  const nomeDoEvento = (id: number) => { const ev = eventos.data?.find((x) => x.id === id); return ev ? nomesDe(ev) : `Evento ${id}`; };
+  const renova = lim ? new Date(lim.renova).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' }) : '';
 
   return (
     <>
@@ -74,6 +79,39 @@ export function VisaoGeral() {
         </section>
 
         <div className="adm-pilha">
+          <section className="adm-cartao" aria-label="Mensagens dos convidados">
+            <div className="adm-cartao-cab"><h2>Mensagens dos convidados</h2></div>
+            {mensagens.isLoading ? <Esqueleto linhas={2} /> : mensagens.isError ? <Falha onRepetir={() => mensagens.refetch()} /> : lim && (
+              <>
+                {/* mensagens livres (texto normal na janela de 24 h): a Meta dá 1.000 por mês; ao chegar lá, o envio para */}
+                <div className={`adm-contador${lim.bloqueado ? ' cheio' : lim.usadas >= lim.limite * 0.9 ? ' quase' : ''}`}>
+                  <div className="adm-contador-topo">
+                    <span><LuMessageCircle size={15} /> Mensagens livres este mês</span>
+                    <b>{lim.usadas.toLocaleString('pt-PT')} <small>/ {lim.limite.toLocaleString('pt-PT')}</small></b>
+                  </div>
+                  <i role="progressbar" aria-valuemin={0} aria-valuemax={lim.limite} aria-valuenow={lim.usadas} aria-label="Mensagens livres usadas este mês">
+                    <span style={{ width: `${Math.min(100, (lim.usadas / lim.limite) * 100)}%` }} />
+                  </i>
+                  <small>{lim.bloqueado ? `Limite atingido: ninguém pode enviar mensagens livres até ${renova}.` : `Restam ${lim.restantes.toLocaleString('pt-PT')} · o contador volta a zero a ${renova}.`}</small>
+                </div>
+                {mensagens.data!.porEvento.length === 0 ? (
+                  <p className="adm-tudo-bem"><LuCheck size={16} /> Nenhuma mensagem nova.</p>
+                ) : (
+                  <ul className="adm-lista">
+                    {mensagens.data!.porEvento.slice(0, 5).map((m) => (
+                      <li key={m.evento_id}>
+                        <Link to={`/admin/eventos/${m.evento_id}?aba=mensagens`}>
+                          <span className="adm-avatar">{iniciais(nomeDoEvento(m.evento_id))}</span>
+                          <span className="adm-lista-texto"><strong>{nomeDoEvento(m.evento_id)}</strong><small>Última {new Date(m.ultima_em).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span>
+                          <span className="adm-chip novas">{m.por_ver} {m.por_ver === 1 ? 'nova' : 'novas'}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
           <section className="adm-cartao">
             <div className="adm-cartao-cab"><h2>Por aprovar</h2>{!!pendentes.data?.length && <Link to="/admin/aprovacoes">Ver todas <LuArrowRight size={14} /></Link>}</div>
             {pendentes.isLoading ? <Esqueleto linhas={2} /> : pendentes.isError ? <Falha onRepetir={() => pendentes.refetch()} /> : !pendentes.data?.length ? (

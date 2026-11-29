@@ -7,7 +7,7 @@ import {
   LuCalendarHeart, LuLayoutDashboard, LuLogOut, LuMenu, LuMessageCircle, LuPanelLeftClose, LuPanelLeftOpen, LuPalette, LuSearch, LuSend, LuUserCheck, LuUsers, LuX,
 } from 'react-icons/lu';
 import { Comandos } from './Comandos';
-import { mensagemErro, terminarSessao, usePendentes } from './dados';
+import { mensagemErro, terminarSessao, usePendentes, useResumoMensagens } from './dados';
 import './admin.css';
 
 export const NAV = [
@@ -40,6 +40,7 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: pendentes = [] } = usePendentes();
+  const porVer = useResumoMensagens().data?.total ?? 0;
 
   useEffect(() => { setMenu(false); }, [pathname]);
   useEffect(() => {
@@ -88,6 +89,7 @@ export function AdminLayout() {
                 <NavLink key={to} to={to} end={end} title={recolhida ? rotulo : undefined} className={({ isActive }) => `adm-nav${isActive ? ' ativo' : ''}`}>
                   <Icone size={18} aria-hidden /><span>{rotulo}</span>
                   {to === '/admin/aprovacoes' && pendentes.length > 0 && <b aria-label={`${pendentes.length} por aprovar`}>{pendentes.length}</b>}
+                  {to === '/admin/eventos' && porVer > 0 && <b aria-label={`${porVer} mensagens de convidados por ver`}>{porVer}</b>}
                 </NavLink>
               ))}
             </div>

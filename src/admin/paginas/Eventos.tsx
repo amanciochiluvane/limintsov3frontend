@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { LuArrowDown, LuArrowUp, LuChevronRight, LuRotateCw } from 'react-icons/lu';
-import { diasAte, fmtDia, iniciais, nomesDe, quando, semAcentos, useEventos, useFuncionalidade, type Evento } from '../dados';
+import { diasAte, fmtDia, iniciais, nomesDe, quando, semAcentos, useEventos, useFuncionalidade, useResumoMensagens, type Evento } from '../dados';
 import { Cabecalho, Esqueleto, Falha, Interruptor, Paginas, Procura, Segmentos, Vazio } from '../ui';
 import { EventoDetalhe } from './EventoDetalhe';
 
@@ -18,6 +18,8 @@ export function Eventos() {
   const navigate = useNavigate();
   const { data = [], isLoading, isError, isFetching, refetch } = useEventos();
   const funcionalidade = useFuncionalidade();
+  const resumo = useResumoMensagens().data;
+  const porVer = useMemo(() => new Map((resumo?.porEvento ?? []).map((x) => [x.evento_id, x.por_ver])), [resumo]);
   const [q, setQ] = useState('');
   const [periodo, setPeriodo] = useState<Quando>('todos');
   const [tipo, setTipo] = useState('');
@@ -83,6 +85,12 @@ export function Eventos() {
                       <span className="adm-pessoa">
                         {e.foto_perfil ? <img className="adm-avatar" src={e.foto_perfil} alt="" loading="lazy" /> : <span className="adm-avatar">{iniciais(nomesDe(e))}</span>}
                         <span><strong>{nomesDe(e)}</strong><small>{e.user_email}</small></span>
+                        {!!porVer.get(e.id) && (
+                          <button type="button" className="adm-chip novas" title="Ver as mensagens dos convidados"
+                            onClick={(ev) => { ev.stopPropagation(); navigate(`/admin/eventos/${e.id}?aba=mensagens`); }}>
+                            {porVer.get(e.id)} {porVer.get(e.id) === 1 ? 'mensagem nova' : 'mensagens novas'}
+                          </button>
+                        )}
                       </span>
                     </td>
                     <td data-t="Tipo">{e.tipo_evento ?? '—'}</td>

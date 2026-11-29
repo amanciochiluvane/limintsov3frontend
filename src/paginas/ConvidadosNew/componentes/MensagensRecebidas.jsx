@@ -3,11 +3,27 @@ import { toast } from "react-toastify";
 import {
   FaSearch, FaTrash, FaTimes, FaEnvelope, FaSync,
   FaComment, FaWhatsapp, FaMicrophone, FaImage,
-  FaVideo, FaPaperclip, FaUser, FaChevronLeft
+  FaVideo, FaPaperclip, FaUser, FaChevronLeft,
+  FaPaperPlane, FaRegClock, FaLock, FaCheck, FaCheckDouble, FaExclamationCircle
 } from "react-icons/fa";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMensagensRecebidas, useDeleteMensagensRecebidas } from "../../../hooks/useConvidados";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fonteCliente } from "../../../services/mensagensFonte";
 import "./MensagensRecebidas.css";
+
+/** Número só com dígitos (as mensagens recebidas e as enviadas juntam-se por número). */
+const digitos = (n) => String(n || "").replace(/\D/g, "");
+
+/** "5 h 12 min", "38 min" */
+function tempoAte(iso, agora) {
+  const ms = new Date(iso).getTime() - agora;
+  if (ms <= 0) return null;
+  const min = Math.ceil(ms / 60000);
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
 
 function getInitials(name) {
   if (!name) return null;
@@ -45,14 +61,39 @@ function getAvatarColor(str) {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
-export default function MensagensRecebidas({ eventoId, language }) {
+/**
+ * Conversas com os convidados (WhatsApp): o que escreveram e as respostas livres, que só se podem
+ * mandar até 24 h depois da última mensagem do convidado. Serve o cliente (painel) e a equipa
+ * (admin): `fonte` traz a ligação ao servidor de cada um; `compacto` põe a lista e a conversa uma
+ * de cada vez (painel lateral estreito).
+ */
+export default function MensagensRecebidas({ eventoId, language, fonte = fonteCliente, compacto = false }) {
   const [searchMensagens, setSearchMensagens] = useState("");
   const [selectedContact, setSelectedContact] = useState(null);
   const [mobileShowChat, setMobileShowChat] = useState(false);
   const messagesEndRef = useRef(null);
+  const qc = useQueryClient();
 
-  const { data: mensagens = [], refetch, isFetching } = useMensagensRecebidas(eventoId);
-  const { mutateAsync: deleteMensagens, isPending: deletingMensagens } = useDeleteMensagensRecebidas();
+  // novas mensagens e estados (entregue, lida) chegam pelo webhook: a caixa vai-se atualizando
+  const kRecebidas = [fonte.chave, "mensagensRecebidas", eventoId];
+  const kLivres = [fonte.chave, "mensagensLivres", eventoId];
+  const { data: mensagens = [], refetch, isFetching } = useQuery({
+    queryKey: kRecebidas, queryFn: () => fonte.recebidas(eventoId), enabled: !!eventoId, refetchInterval: 30000,
+  });
+  const { data: livres, refetch: refetchLivres } = useQuery({
+    queryKey: kLivres, queryFn: () => fonte.livres(eventoId), enabled: !!eventoId, refetchInterval: 30000,
+  });
+  const { mutateAsync: deleteMensagens, isPending: deletingMensagens } = useMutation({
+    mutationFn: ({ ids }) => fonte.apagar(eventoId, ids),
+    onSuccess: () => qc.invalidateQueries({ queryKey: kRecebidas }),
+  });
+  const envio = useMutation({
+    mutationFn: ({ numero, texto }) => fonte.enviar(eventoId, numero, texto),
+    onSettled: () => qc.invalidateQueries({ queryKey: kLivres }),
+  });
+  // relógio da janela de 24 h
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setAgora(Date.now()), 30000); return () => clearInterval(id); }, []);
 
   const t = {
     title:             language === "pt" ? "Mensagens Recebidas"                          : "Received Messages",
@@ -80,6 +121,22 @@ export default function MensagensRecebidas({ eventoId, language }) {
     openDocument:      language === "pt" ? "Abrir Documento"                              : "Open Document",
     back:              language === "pt" ? "Voltar"                                       : "Back",
     contacts:          language === "pt" ? "contactos"                                    : "contacts",
+    replyPlaceholder:  language === "pt" ? "Escreva uma resposta…"                        : "Write a reply…",
+    send:              language === "pt" ? "Enviar"                                       : "Send",
+    sending:           language === "pt" ? "A enviar…"                                    : "Sending…",
+    windowOpen:        (t) => language === "pt" ? `Pode responder com texto livre · a janela fecha em ${t}` : `You can reply freely · the window closes in ${t}`,
+    windowShort:       (t) => language === "pt" ? `fecha em ${t}` : `closes in ${t}`,
+    windowClosed:      language === "pt"
+      ? "A janela de 24 h fechou. Só pode voltar a responder com texto livre quando o convidado escrever de novo."
+      : "The 24-hour window has closed. You can reply freely again once the guest writes again.",
+    limitReached:      (d) => language === "pt"
+      ? `Chegou-se ao limite mensal de mensagens livres. Volta a ser possível a ${d}.`
+      : `The monthly limit of free-form messages has been reached. Sending resumes on ${d}.`,
+    sendError:         language === "pt" ? "Não foi possível enviar a mensagem."          : "Could not send the message.",
+    byTeam:            language === "pt" ? "Equipa Limintso"                              : "Limintso team",
+    byClient:          language === "pt" ? "Cliente"                                      : "Client",
+    failed:            language === "pt" ? "Não entregue"                                 : "Not delivered",
+    hint:              language === "pt" ? "Enter envia · Shift+Enter muda de linha"      : "Enter sends · Shift+Enter for a new line",
   };
 
   const locale = language === "pt" ? "pt-PT" : "en-GB";
@@ -88,10 +145,11 @@ export default function MensagensRecebidas({ eventoId, language }) {
     const map = {};
     const sorted = [...mensagens].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
     sorted.forEach(msg => {
-      const key = msg.from_number;
+      const key = digitos(msg.from_number);
       if (!map[key]) {
         map[key] = {
-          from_number: key,
+          chave: key,
+          from_number: msg.from_number,
           nome_convidado: msg.nome_convidado,
           messages: [],
           lastMessage: msg,
@@ -101,8 +159,16 @@ export default function MensagensRecebidas({ eventoId, language }) {
       map[key].messages.push(msg);
       map[key].lastMessage = msg;
     });
+    // as respostas livres entram na conversa do número a que foram (só nas conversas que existem)
+    for (const l of livres?.enviadas ?? []) {
+      const c = map[l.para_numero];
+      if (!c) continue;
+      const m = { id: `l${l.id}`, type: "text", content: l.conteudo, timestamp: l.created_at, enviada: true, estado: l.estado, enviado_por: l.enviado_por };
+      c.messages.push(m);
+      if (new Date(m.timestamp) >= new Date(c.lastMessage.timestamp)) c.lastMessage = m;
+    }
     return map;
-  }, [mensagens]);
+  }, [mensagens, livres]);
 
   const contacts = useMemo(() => {
     return Object.values(contactsMap)
@@ -138,9 +204,30 @@ export default function MensagensRecebidas({ eventoId, language }) {
     setMobileShowChat(true);
   };
 
+  const fechaEm = selectedContact ? livres?.janelas?.[selectedContact] ?? null : null;
+  const janelaAberta = !!fechaEm && new Date(fechaEm).getTime() > agora;
+  const bloqueado = !!livres?.limite?.bloqueado;
+  const renova = livres?.limite?.renova
+    ? new Date(livres.limite.renova).toLocaleDateString(locale, { day: "numeric", month: "long" })
+    : "";
+
+  const enviarResposta = async (texto) => {
+    if (!selectedContact) return false;
+    try {
+      await envio.mutateAsync({ numero: selectedContact, texto });
+      return true;
+    } catch (e) {
+      const d = e?.response?.data;
+      toast.error((language === "pt" ? d?.message_pt : d?.message_en) || d?.error || t.sendError);
+      refetchLivres();
+      return false;
+    }
+  };
+
   const handleDeleteConversation = async () => {
     if (!selectedContact) return;
-    const ids = chatMessages.map(m => m.id);
+    // as respostas enviadas ficam registadas (contam para o limite do mês): apagam-se as recebidas
+    const ids = chatMessages.filter(m => !m.enviada).map(m => m.id);
     if (!window.confirm(t.confirmDelete(ids.length))) return;
     try {
       await deleteMensagens({ eventoId, ids });
@@ -171,7 +258,7 @@ export default function MensagensRecebidas({ eventoId, language }) {
   };
 
   return (
-    <div className="mc-container">
+    <div className={`mc-container${compacto ? " mc-compacto" : ""}`}>
       <div className={`mc-sidebar ${mobileShowChat ? "mc-sidebar--hidden" : ""}`}>
         <div className="mc-sidebar-header">
           <div className="mc-sidebar-top">
@@ -221,15 +308,17 @@ export default function MensagensRecebidas({ eventoId, language }) {
             contacts.map(contact => {
               const initials = getInitials(contact.nome_convidado);
               const avatarColor = getAvatarColor(contact.from_number);
-              const isActive = selectedContact === contact.from_number;
-              const preview = getMessagePreview(contact.lastMessage);
+              const isActive = selectedContact === contact.chave;
+              const preview = (contact.lastMessage.enviada ? "↪ " : "") + getMessagePreview(contact.lastMessage);
               const time = formatTime(contact.lastMessage.timestamp, locale);
+              const fecha = livres?.janelas?.[contact.chave];
+              const resta = fecha ? tempoAte(fecha, agora) : null;
 
               return (
                 <motion.div
-                  key={contact.from_number}
+                  key={contact.chave}
                   className={`mc-contact-item ${isActive ? "mc-contact-item--active" : ""}`}
-                  onClick={() => handleSelectContact(contact.from_number)}
+                  onClick={() => handleSelectContact(contact.chave)}
                   whileHover={{ backgroundColor: isActive ? undefined : "var(--color-background-secondary)" }}
                   layout
                 >
@@ -247,7 +336,9 @@ export default function MensagensRecebidas({ eventoId, language }) {
                   </div>
                   <div className="mc-contact-meta">
                     <span className="mc-contact-time">{time}</span>
-                    <span className="mc-contact-count">{contact.messages.length}</span>
+                    {resta
+                      ? <span className="mc-janela-chip" title={t.windowOpen(resta)}><FaRegClock /> {resta}</span>
+                      : <span className="mc-contact-count">{contact.messages.length}</span>}
                   </div>
                 </motion.div>
               );
@@ -310,7 +401,7 @@ export default function MensagensRecebidas({ eventoId, language }) {
                         </div>
                       )}
                       <motion.div
-                        className="mc-msg-row"
+                        className={`mc-msg-row${msg.enviada ? " mc-msg-row--enviada" : ""}`}
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.18 }}
@@ -322,7 +413,7 @@ export default function MensagensRecebidas({ eventoId, language }) {
                         )}
 
                         {msg.type === "text" && (
-                          <div className="mc-bubble">{msg.content}</div>
+                          <div className={`mc-bubble${msg.enviada ? " mc-bubble--enviada" : ""}${msg.estado === "failed" ? " mc-bubble--falhou" : ""}`}>{msg.content}</div>
                         )}
                         {msg.type === "image" && msg.media_url && (
                           <div className="mc-bubble mc-bubble--media">
@@ -360,7 +451,11 @@ export default function MensagensRecebidas({ eventoId, language }) {
                         )}
 
                         <div className="mc-msg-time">
+                          {msg.enviada && (msg.enviado_por === "equipa" ? fonte.chave === "cliente" : fonte.chave !== "cliente") && (
+                            <span className="mc-msg-autor">{msg.enviado_por === "equipa" ? t.byTeam : t.byClient} · </span>
+                          )}
                           {formatTime(msg.timestamp, locale)}
+                          {msg.enviada && <EstadoEnvio estado={msg.estado} falhou={t.failed} />}
                         </div>
                       </motion.div>
                     </div>
@@ -369,9 +464,68 @@ export default function MensagensRecebidas({ eventoId, language }) {
               </AnimatePresence>
               <div ref={messagesEndRef} />
             </div>
+
+            <CaixaResposta
+              key={selectedContact}
+              t={t}
+              aberta={janelaAberta}
+              resta={janelaAberta ? tempoAte(fechaEm, agora) : null}
+              bloqueado={bloqueado}
+              renova={renova}
+              aEnviar={envio.isPending}
+              onEnviar={enviarResposta}
+            />
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Visto(s) como no WhatsApp: enviada, entregue, lida; ou não entregue. */
+function EstadoEnvio({ estado, falhou }) {
+  if (estado === "failed") return <span className="mc-estado mc-estado--falhou" title={falhou}><FaExclamationCircle /> {falhou}</span>;
+  if (estado === "read") return <span className="mc-estado mc-estado--lida" aria-label="lida"><FaCheckDouble /></span>;
+  if (estado === "delivered") return <span className="mc-estado" aria-label="entregue"><FaCheckDouble /></span>;
+  return <span className="mc-estado" aria-label="enviada"><FaCheck /></span>;
+}
+
+/**
+ * Resposta livre: só com a janela de 24 h aberta e enquanto o mês não chegou ao limite. Enter
+ * envia; Shift+Enter muda de linha.
+ */
+function CaixaResposta({ t, aberta, resta, bloqueado, renova, aEnviar, onEnviar }) {
+  const [texto, setTexto] = useState("");
+  const pode = aberta && !bloqueado;
+  const enviar = async () => {
+    const v = texto.trim();
+    if (!v || !pode || aEnviar) return;
+    if (await onEnviar(v)) setTexto("");
+  };
+  return (
+    <div className={`mc-resposta${pode ? "" : " mc-resposta--fechada"}`}>
+      <div className={`mc-janela${pode ? "" : " mc-janela--fechada"}`} role="status">
+        {bloqueado ? <><FaLock /> {t.limitReached(renova)}</>
+          : aberta ? <><FaRegClock /> {t.windowOpen(resta)}</>
+          : <><FaLock /> {t.windowClosed}</>}
+      </div>
+      {pode && (
+        <div className="mc-resposta-linha">
+          <textarea
+            className="mc-resposta-texto"
+            value={texto}
+            rows={1}
+            maxLength={4096}
+            placeholder={t.replyPlaceholder}
+            aria-label={t.replyPlaceholder}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}
+          />
+          <button className="mc-resposta-enviar" onClick={enviar} disabled={!texto.trim() || aEnviar} aria-label={t.send} title={t.hint}>
+            <FaPaperPlane /> <span>{aEnviar ? t.sending : t.send}</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

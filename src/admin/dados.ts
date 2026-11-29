@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { conviteApi } from '../convite/api';
+import { criarFonte } from '../services/mensagensFonte';
 
 const api = axios.create({ baseURL: import.meta.env.VITE_APP_BACKEND_URL, withCredentials: true, headers: { 'X-Sessao': 'admin' } });
 
@@ -38,6 +39,22 @@ export const mensagemErro = (e: unknown, omissao = 'Algo correu mal. Tente novam
 };
 
 // ─── Leitura ──────────────────────────────────────────────────────────────────
+
+/** Mensagens dos convidados: por ver em cada evento e as mensagens livres do mês (limite da Meta). */
+export interface ResumoMensagens {
+  porEvento: { evento_id: number; por_ver: number; ultima_em: string }[];
+  total: number;
+  limite: { usadas: number; limite: number; restantes: number; bloqueado: boolean; inicio: string; renova: string };
+}
+export const useResumoMensagens = () => useQuery({
+  queryKey: ['adminMensagens'], queryFn: () => api.get<ResumoMensagens>('/api/admin/mensagens/resumo').then((r) => r.data), refetchInterval: 60000,
+});
+export function useMarcarVistas() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (eventoId: number) => api.post(`/api/admin/mensagens/${eventoId}/vistas`), onSuccess: () => qc.invalidateQueries({ queryKey: ['adminMensagens'] }) });
+}
+/** A caixa de mensagens do cliente, com a sessão da equipa. */
+export const fonteAdmin = criarFonte(api, 'admin');
 
 export const useEventos = () => useQuery({ queryKey: ['adminEventos'], queryFn: () => api.get<Evento[]>('/api/admin/eventos').then((r) => r.data) });
 export const usePendentes = () => useQuery({ queryKey: ['usersNotApproved'], queryFn: () => api.get<UtilizadorPendente[]>('/api/admin/users-not-approved').then((r) => r.data) });

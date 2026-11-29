@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LuExternalLink, LuPenLine, LuSparkles } from 'react-icons/lu';
 import { apiError, conviteApi, type ConviteDTO, type EventoContexto } from '../api';
+import { editorDoCliente } from '../disponivel';
 import './painel.css';
 
 type Estado = 'por_criar' | 'rascunho' | 'publicado' | 'alteracoes';
@@ -136,13 +137,17 @@ export function ConviteEditorAdminCard({ eventoId, onOpen }: { eventoId: number 
         </div>
       </div>
 
-      <label className="pce-switch-row">
-        <span>
-          <strong>Cliente pode usar o editor</strong>
-          <small>{ativo ? 'O cliente vê o editor no painel.' : 'O cliente não vê o editor; o convite continua o atual.'}</small>
-        </span>
-        <button className={`pce-switch${ativo ? ' on' : ''}`} role="switch" aria-checked={ativo} disabled={saving} onClick={toggle} />
-      </label>
+      {editorDoCliente ? (
+        <label className="pce-switch-row">
+          <span>
+            <strong>Cliente pode usar o editor</strong>
+            <small>{ativo ? 'O cliente vê o editor no painel.' : 'O cliente não vê o editor; o convite continua o atual.'}</small>
+          </span>
+          <button className={`pce-switch${ativo ? ' on' : ''}`} role="switch" aria-checked={ativo} disabled={saving} onClick={toggle} />
+        </label>
+      ) : (
+        <p className="pce-muted">Nesta fase só a equipa vê e edita o convite no editor; o cliente não tem acesso ao editor.</p>
+      )}
 
       <dl className="pce-facts">
         <dt>Convite que os convidados abrem</dt>

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ConviteEditorCard } from "../../convite/painel/ConviteEditorCard";
+import { editorDoCliente } from "../../convite/disponivel";
 import NewMockupInvite from "./Componentes/NewMockupInvite";
 import NewInfoEvent from "./Componentes/NewInfoEvent";
 import "./NewDashboard.css";
@@ -58,8 +59,8 @@ const coupleName = protagonistasUnicos
   const eventDate = evento?.data.data_evento ;
   const couplePhoto = evento?.data.foto_perfil;
 
-  // convite feito no editor (o admin ativa o editor evento a evento)
-  const editorAtivo = !!evento?.data?.editor_ativo;
+  // convite feito no editor (fase 1: só a equipa o edita; depois o admin ativa-o evento a evento)
+  const editorAtivo = editorDoCliente && !!evento?.data?.editor_ativo;
   const editorCard = editorAtivo && eventoId && (
     <div className="dashboard-editor-card-NewDashboard">
       <ConviteEditorCard eventoId={eventoId} language={language} onOpen={() => navigate('/convite/editor')} />

@@ -1,10 +1,11 @@
 import './App.css'
 import { lazy, Suspense } from 'react'
-import { Route, BrowserRouter, Routes } from 'react-router-dom'
+import { Navigate, Route, BrowserRouter, Routes } from 'react-router-dom'
 
 import AdminRoute from './components/AdminRoute';
 import UserRoute from './components/UserRoute';
 import Carregando from './components/Carregando';
+import { editorDoCliente } from './convite/disponivel';
 
 // Cada página é um ficheiro à parte, carregado quando é aberta. O CSS do site entra primeiro
 // (ver estilos-site.js); em desenvolvimento espera-se por ele, para a ordem ser a da versão final.
@@ -28,7 +29,7 @@ const PrivacyPolicy = pagina(() => import('./paginas/Privacy-policy/Privacy-poli
 const TermsOfService = pagina(() => import('./paginas/Terms-of-service/Terms-of-service'));
 const NewDashboard = pagina(() => import('./paginas/NewDashboard/NewDashboard'));
 const ConvidadosNew = pagina(() => import('./paginas/ConvidadosNew/ConvidadosNew'));
-const EventFloorPlan = pagina(() => import('./paginas/Mesas/Eventfloorplan'));
+const MapaMesas = pagina(() => import('./mesas/MapaMesas'));
 
 const editorRotas = () => import('./paginas/ConviteEditor/ConviteEditorRoutes');
 const ConviteEditorRoute = daPagina(editorRotas, 'ConviteEditorRoute');
@@ -63,8 +64,9 @@ function App() {
           {/* Painel do cliente */}
           <Route path="/dashboard" element={<UserRoute><NewDashboard /></UserRoute>} />
           <Route path="/convidados" element={<UserRoute><ConvidadosNew /></UserRoute>} />
-          <Route path="/mesas" element={<UserRoute><EventFloorPlan /></UserRoute>} />
-          <Route path="/convite/editor" element={<UserRoute><ConviteEditorRoute /></UserRoute>} />
+          <Route path="/mesas" element={<UserRoute><MapaMesas /></UserRoute>} />
+          {/* fase 1: o editor do convite é só da equipa (admin); o cliente volta ao painel */}
+          <Route path="/convite/editor" element={editorDoCliente ? <UserRoute><ConviteEditorRoute /></UserRoute> : <Navigate to="/dashboard" replace />} />
           <Route path="/modelos/:templateId/ver" element={<UserRoute><TemplateViewRoute /></UserRoute>} />
 
           {/* Equipa */}
